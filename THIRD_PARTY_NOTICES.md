@@ -2,8 +2,8 @@
 
 ## Lyric Fever
 
-The dragging and snapping in `Sources/Sonorus/FloatingPanel.swift` and the approach to reading Spotify
-in `Sources/Sonorus/SpotifyPlayer.swift` are adapted from [Lyric Fever](https://github.com/aviwadhwa2003/LyricFever).
+The dragging and snapping in `Sources/Sonorus/FloatingPanel.swift` and the approach to reading music apps
+in `Sources/Sonorus/ScriptedPlayer.swift` are adapted from [Lyric Fever](https://github.com/aviwadhwa2003/LyricFever).
 
     MIT License
 

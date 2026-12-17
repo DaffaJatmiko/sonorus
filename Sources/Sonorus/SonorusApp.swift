@@ -26,10 +26,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     override init() {
         if CommandLine.arguments.contains("--demo") {
-            model = AppModel(player: DemoPlayer(), source: DemoLyrics())
+            model = AppModel(players: [DemoPlayer()], source: DemoLyrics())
         } else {
             let folder = URL.applicationSupportDirectory.appending(path: "Sonorus/Lyrics")
-            model = AppModel(player: SpotifyPlayer(), source: LyricsStore(source: LRCLIB(), folder: folder))
+            model = AppModel(
+                players: [ScriptedPlayer.spotify(), ScriptedPlayer.appleMusic()],
+                source: LyricsStore(source: LRCLIB(), folder: folder)
+            )
         }
     }
 

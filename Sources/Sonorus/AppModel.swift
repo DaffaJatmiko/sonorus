@@ -2,7 +2,7 @@ import Foundation
 import Observation
 import SonorusCore
 
-/// Follows the player, finds the lyrics, and decides which line is showing.
+/// Follows the music apps, finds the lyrics, and decides which line is showing.
 @MainActor @Observable
 final class AppModel {
     enum LyricsStatus: Equatable {
@@ -13,8 +13,7 @@ final class AppModel {
         case failed
     }
 
-    /// Nil until the player has first been asked.
-    private(set) var reading: PlayerReading?
+    private var choice: PlayerChoice
     private(set) var lyricsStatus = LyricsStatus.loading
     /// What to show right now, or nil to show nothing.
     private(set) var visibleText: String?
@@ -27,7 +26,7 @@ final class AppModel {
         didSet { UserDefaults.standard.set(showsMenuBarLine, forKey: Self.showsMenuBarLineKey) }
     }
 
-    @ObservationIgnored let player: any MusicPlayer
+    @ObservationIgnored private let players: [any MusicPlayer]
     @ObservationIgnored private let source: any LyricsSource
     @ObservationIgnored private var lyricsTask: Task<Void, Never>?
     @ObservationIgnored private var lineTask: Task<Void, Never>?
@@ -41,12 +40,18 @@ final class AppModel {
     /// Players normally answer within milliseconds.
     private static let answerTimeout = Duration.seconds(5)
 
-    init(player: any MusicPlayer, source: any LyricsSource) {
-        self.player = player
+    init(players: [any MusicPlayer], source: any LyricsSource) {
+        self.players = players
+        choice = PlayerChoice(names: players.map(\.name))
         self.source = source
         showsFloatingLine = UserDefaults.standard.object(forKey: Self.showsFloatingLineKey) as? Bool ?? true
         showsMenuBarLine = UserDefaults.standard.object(forKey: Self.showsMenuBarLineKey) as? Bool ?? true
     }
+
+    /// The music app being followed.
+    var playerName: String { choice.current }
+    /// What it said last. Nil until it has first been asked.
+    var reading: PlayerReading? { choice[choice.current] }
 
     var playback: Playback? {
         if case .playback(let playback) = reading { playback } else { nil }
@@ -59,14 +64,17 @@ final class AppModel {
     }
 
     func start() {
-        Task {
-            for await _ in player.changes() { await refresh() }
-        }
-        // The player doesn't announce a jump within a song, so it is also asked regularly.
-        Task {
-            while true {
-                await refresh()
-                try? await Task.sleep(for: .seconds(playback?.isPlaying == true ? 2 : 5))
+        for player in players {
+            Task {
+                for await _ in player.changes() { await refresh(player) }
+            }
+            // Players don't announce a jump within a song, so they are also asked regularly.
+            Task {
+                while true {
+                    await refresh(player)
+                    let isFollowed = player.name == playerName && playback?.isPlaying == true
+                    try? await Task.sleep(for: .seconds(isFollowed ? 2 : 5))
+                }
             }
         }
     }
@@ -75,19 +83,23 @@ final class AppModel {
         if let track = playback?.track { loadLyrics(for: track) }
     }
 
-    private func refresh() async {
+    private func refresh(_ player: any MusicPlayer) async {
         let timeout = Task {
             try await Task.sleep(for: Self.answerTimeout)
-            reading = .notAnswering
-            followLines()
+            note(.notAnswering, from: player.name)
         }
         let new = await player.read()
         timeout.cancel()
-        let old = playback
-        if case .playback(let now) = new, let old, now.confirms(old) { return }
-        guard new != reading else { return }
-        reading = new
-        if let track = playback?.track, track.id != old?.track.id { loadLyrics(for: track) }
+        note(new, from: player.name)
+    }
+
+    private func note(_ new: PlayerReading, from name: String) {
+        let old = choice[name]
+        if case .playback(let now) = new, case .playback(let before) = old, now.confirms(before) { return }
+        guard new != old else { return }
+        let followedTrack = playback?.track
+        choice.update(name, to: new)
+        if let track = playback?.track, track != followedTrack { loadLyrics(for: track) }
         followLines()
     }
 
@@ -131,9 +143,9 @@ final class AppModel {
     /// What the person has to do before lyrics can show. The menu alone is too easy to miss.
     private var problem: String? {
         switch reading {
-        case .notAnswering: "\(player.name) isn't answering. Quit it and open it again."
-        case .waitingForPermission: "Click Allow so Sonorus can see what \(player.name) is playing"
-        case .notAllowed: "Sonorus isn't allowed to read \(player.name). Click the music note in the menu bar to fix it."
+        case .notAnswering: "\(playerName) isn't answering. Quit it and open it again."
+        case .waitingForPermission: "Click Allow so Sonorus can see what \(playerName) is playing"
+        case .notAllowed: "Sonorus isn't allowed to read \(playerName). Click the music note in the menu bar to fix it."
         case nil, .notRunning, .nothingPlaying, .playback: nil
         }
     }

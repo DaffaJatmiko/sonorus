@@ -22,16 +22,16 @@ struct MenuContent: View {
     @ViewBuilder private var status: some View {
         switch model.reading {
         case nil:
-            Text("Connecting to \(model.player.name)…")
+            Text("Connecting to \(model.playerName)…")
         case .notAnswering:
-            Text("\(model.player.name) isn't answering")
+            Text("\(model.playerName) isn't answering")
             Text("Quit it and open it again")
         case .waitingForPermission:
-            Text("Waiting for you to allow access to \(model.player.name)")
+            Text("Waiting for you to allow access to \(model.playerName)")
         case .notRunning:
-            Text("\(model.player.name) isn't open")
+            Text("\(model.playerName) isn't open")
         case .notAllowed:
-            Text("Sonorus isn't allowed to see what \(model.player.name) is playing")
+            Text("Sonorus isn't allowed to see what \(model.playerName) is playing")
             Button("Open Automation Settings…") {
                 NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Automation")!)
             }

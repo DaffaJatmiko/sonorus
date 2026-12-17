@@ -11,7 +11,7 @@ Scripts/build-app.sh
 open build/Sonorus.app
 ```
 
-The first time, macOS asks whether Sonorus may control Spotify. It only uses this to read the current song and position.
+The first time, macOS asks whether Sonorus may control Spotify, and the same for Music. It only uses this to read the current song and position.
 
 To work on the looks without playing music, run the demo song. Quit Sonorus first if it's open.
 
@@ -29,7 +29,7 @@ Run the tests with `Scripts/test.sh`.
 | The floating line | `Sources/Sonorus/FloatingLyricView.swift`, `FloatingPanel.swift` |
 | The menu | `Sources/Sonorus/MenuContent.swift` |
 | Which line shows when | `Sources/Sonorus/AppModel.swift` |
-| Reading the music app | `Sources/Sonorus/SpotifyPlayer.swift` |
+| Reading Spotify and Apple Music | `Sources/Sonorus/ScriptedPlayer.swift` |
 | Finding and saving lyrics | `Sources/SonorusCore` |
 
 Lyrics come from [LRCLIB](https://lrclib.net), which is sent the song's title, artist, album and length. They are saved in `~/Library/Application Support/Sonorus/Lyrics`.
@@ -38,7 +38,7 @@ Lyrics come from [LRCLIB](https://lrclib.net), which is sent the song's title, a
 
 - [x] Floating line with Spotify
 - [x] Lyrics in the menu bar
-- [ ] Apple Music
+- [x] Apple Music
 - [ ] Indonesian translation, on this Mac
 - [ ] Lyrics at the notch
 - [ ] Settings: font, size, text colour, background and opacity
