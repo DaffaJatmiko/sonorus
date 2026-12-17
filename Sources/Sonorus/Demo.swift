@@ -1,0 +1,30 @@
+import Foundation
+import SonorusCore
+
+/// `Sonorus --demo` plays this made-up song in a loop, for working on the looks without any music.
+struct DemoPlayer: MusicPlayer {
+    let name = "Demo"
+    private let start = Date()
+
+    func read() async -> PlayerReading {
+        let track = Track(id: "demo", title: "Night Bus", artist: "Sonorus", album: "Demo", duration: 24)
+        let now = Date()
+        let position = now.timeIntervalSince(start).truncatingRemainder(dividingBy: track.duration)
+        return .playback(Playback(track: track, isPlaying: true, position: position, measuredAt: now))
+    }
+
+    func changes() -> AsyncStream<Void> { AsyncStream { $0.finish() } }
+}
+
+struct DemoLyrics: LyricsSource {
+    func lyrics(for track: Track) async throws -> LyricsResult {
+        .synced(lrc: """
+        [00:02.00] City lights are humming low
+        [00:05.00] I left the window open for you
+        [00:08.00] Stay
+        [00:10.00]
+        [00:12.00] And if the driver asks us where we're going, tell them anywhere the morning hasn't found us yet
+        [00:18.00] Anywhere at all
+        """)
+    }
+}

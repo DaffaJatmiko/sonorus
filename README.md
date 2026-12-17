@@ -1,1 +1,46 @@
 # sonorus
+
+Synced lyrics for the song you're playing, floating above your other windows. A native macOS 26 app with no login.
+
+## Build and run
+
+Needs Apple's command line tools (`xcode-select --install`), not Xcode.
+
+```sh
+Scripts/build-app.sh
+open build/Sonorus.app
+```
+
+The first time, macOS asks whether Sonorus may control Spotify. It only uses this to read the current song and position.
+
+To work on the looks without playing music, run the demo song. Quit Sonorus first if it's open.
+
+```sh
+open build/Sonorus.app --args --demo
+```
+
+Run the tests with `Scripts/test.sh`.
+
+## Where things are
+
+| To change | Look in |
+| --- | --- |
+| Font, colours, size, animation | `Sources/Sonorus/LyricStyle.swift` |
+| The floating line | `Sources/Sonorus/FloatingLyricView.swift`, `FloatingPanel.swift` |
+| The menu | `Sources/Sonorus/MenuContent.swift` |
+| Which line shows when | `Sources/Sonorus/AppModel.swift` |
+| Reading the music app | `Sources/Sonorus/SpotifyPlayer.swift` |
+| Finding and saving lyrics | `Sources/SonorusCore` |
+
+Lyrics come from [LRCLIB](https://lrclib.net), which is sent the song's title, artist, album and length. They are saved in `~/Library/Application Support/Sonorus/Lyrics`.
+
+## Version 1
+
+- [x] Floating line with Spotify
+- [ ] Lyrics in the menu bar
+- [ ] Apple Music
+- [ ] Indonesian translation, on this Mac
+- [ ] Lyrics at the notch
+- [ ] Settings: font, size, text colour, background and opacity
+
+Parts are adapted from Lyric Fever. See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
