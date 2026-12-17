@@ -18,21 +18,13 @@ final class AppModel {
     /// What to show right now, or nil to show nothing.
     private(set) var visibleText: String?
 
-    var showsFloatingLine: Bool {
-        didSet { UserDefaults.standard.set(showsFloatingLine, forKey: Self.showsFloatingLineKey) }
-    }
     var isMovingFloatingLine = false
-    var showsMenuBarLine: Bool {
-        didSet { UserDefaults.standard.set(showsMenuBarLine, forKey: Self.showsMenuBarLineKey) }
-    }
 
     @ObservationIgnored private let players: [any MusicPlayer]
     @ObservationIgnored private let source: any LyricsSource
     @ObservationIgnored private var lyricsTask: Task<Void, Never>?
     @ObservationIgnored private var lineTask: Task<Void, Never>?
 
-    private static let showsFloatingLineKey = "showsFloatingLine"
-    private static let showsMenuBarLineKey = "showsMenuBarLine"
     /// macOS hides a menu bar item completely when it doesn't fit, and there is little room beside the notch.
     private static let menuBarLimit = 36
     /// Lines appear slightly early, so they can be read as they are sung.
@@ -44,8 +36,6 @@ final class AppModel {
         self.players = players
         choice = PlayerChoice(names: players.map(\.name))
         self.source = source
-        showsFloatingLine = UserDefaults.standard.object(forKey: Self.showsFloatingLineKey) as? Bool ?? true
-        showsMenuBarLine = UserDefaults.standard.object(forKey: Self.showsMenuBarLineKey) as? Bool ?? true
     }
 
     /// The music app being followed.
@@ -57,9 +47,9 @@ final class AppModel {
         if case .playback(let playback) = reading { playback } else { nil }
     }
 
-    /// The line for the menu bar, or nil to show only the icon.
+    /// The line for the menu bar, or nil when there is none.
     var menuBarText: String? {
-        guard showsMenuBarLine, playback?.isPlaying == true else { return nil }
+        guard playback?.isPlaying == true else { return nil }
         return visibleText?.shortened(to: Self.menuBarLimit)
     }
 

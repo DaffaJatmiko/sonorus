@@ -3,18 +3,22 @@ import SonorusCore
 import SwiftUI
 
 struct MenuContent: View {
-    @Bindable var model: AppModel
+    let model: AppModel
+    @Bindable var settings: AppSettings
+    let openSettings: () -> Void
 
     var body: some View {
         status
         Divider()
-        Toggle("Floating Lyrics", isOn: $model.showsFloatingLine)
+        Toggle("Floating Lyrics", isOn: $settings.showsFloatingLine)
         Button(model.isMovingFloatingLine ? "Done Moving" : "Move Lyrics") {
             model.isMovingFloatingLine.toggle()
         }
-        .disabled(!model.showsFloatingLine && !model.isMovingFloatingLine)
-        Toggle("Menu Bar Lyrics", isOn: $model.showsMenuBarLine)
+        .disabled(!settings.showsFloatingLine && !model.isMovingFloatingLine)
+        Toggle("Menu Bar Lyrics", isOn: $settings.showsMenuBarLine)
         Divider()
+        Button("Settings…", action: openSettings)
+            .keyboardShortcut(",")
         Button("Quit Sonorus") { NSApp.terminate(nil) }
             .keyboardShortcut("q")
     }

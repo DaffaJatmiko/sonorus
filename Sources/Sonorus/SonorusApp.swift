@@ -8,9 +8,9 @@ struct SonorusApp: App {
 
     var body: some Scene {
         MenuBarExtra {
-            MenuContent(model: delegate.model)
+            MenuContent(model: delegate.model, settings: delegate.settings, openSettings: delegate.settingsWindow.show)
         } label: {
-            if let text = delegate.model.menuBarText {
+            if delegate.settings.showsMenuBarLine, let text = delegate.model.menuBarText {
                 Text(text)
             } else {
                 Image(systemName: "music.note").accessibilityLabel("Sonorus")
@@ -22,6 +22,8 @@ struct SonorusApp: App {
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
     let model: AppModel
+    let settings = AppSettings()
+    lazy var settingsWindow = SettingsWindow(settings: settings)
     private var panel: FloatingPanel?
 
     override init() {
@@ -38,7 +40,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         let model = model
-        let panel = FloatingPanel(content: FloatingLyricView(model: model)
+        let panel = FloatingPanel(content: FloatingLyricView(model: model, settings: settings)
             .onChange(of: model.isMovingFloatingLine) { [weak self] _, isMoving in
                 self?.panel?.canBeMoved = isMoving
             })

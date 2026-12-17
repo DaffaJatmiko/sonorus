@@ -1,0 +1,21 @@
+import Foundation
+import Observation
+
+/// What the person has chosen, saved between launches.
+@MainActor @Observable
+final class AppSettings {
+    var showsFloatingLine: Bool { didSet { defaults.set(showsFloatingLine, forKey: "showsFloatingLine") } }
+    var showsMenuBarLine: Bool { didSet { defaults.set(showsMenuBarLine, forKey: "showsMenuBarLine") } }
+    var style: LyricStyle { didSet { defaults.set(try? JSONEncoder().encode(style), forKey: "lyricStyle") } }
+
+    @ObservationIgnored private let defaults: UserDefaults
+
+    init(defaults: UserDefaults = .standard) {
+        self.defaults = defaults
+        func flag(_ key: String) -> Bool { defaults.object(forKey: key) as? Bool ?? true }
+        showsFloatingLine = flag("showsFloatingLine")
+        showsMenuBarLine = flag("showsMenuBarLine")
+        style = defaults.data(forKey: "lyricStyle")
+            .flatMap { try? JSONDecoder().decode(LyricStyle.self, from: $0) } ?? LyricStyle()
+    }
+}

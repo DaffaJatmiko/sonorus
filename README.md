@@ -25,8 +25,9 @@ Run the tests with `Scripts/test.sh`.
 
 | To change | Look in |
 | --- | --- |
-| Font, colours, size, animation | `Sources/Sonorus/LyricStyle.swift` |
-| The floating line | `Sources/Sonorus/FloatingLyricView.swift`, `FloatingPanel.swift` |
+| What can be styled, and the starting look | `Sources/Sonorus/LyricStyle.swift` |
+| The settings window | `Sources/Sonorus/SettingsView.swift`, `AppSettings.swift` |
+| The floating line | `Sources/Sonorus/LyricPill.swift`, `FloatingLyricView.swift`, `FloatingPanel.swift` |
 | The menu | `Sources/Sonorus/MenuContent.swift` |
 | Which line shows when | `Sources/Sonorus/AppModel.swift` |
 | Reading Spotify and Apple Music | `Sources/Sonorus/ScriptedPlayer.swift` |
@@ -41,6 +42,6 @@ Lyrics come from [LRCLIB](https://lrclib.net), which is sent the song's title, a
 - [x] Apple Music
 - [ ] Indonesian translation, on this Mac
 - [ ] Lyrics at the notch
-- [ ] Settings: font, size, text colour, background and opacity
+- [x] Settings: font, size, text colour, background and opacity
 
 Parts are adapted from Lyric Fever. See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
