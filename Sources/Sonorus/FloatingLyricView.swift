@@ -12,7 +12,7 @@ struct FloatingLyricView: View {
     var body: some View {
         ZStack {
             if let text {
-                LyricPill(text: text, style: settings.style)
+                LyricPill(text: text, translation: model.visibleTranslation, style: settings.style)
                     .overlay {
                         if model.isMovingFloatingLine {
                             RoundedRectangle(cornerRadius: LyricStyle.cornerRadius)
@@ -24,5 +24,6 @@ struct FloatingLyricView: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .animation(LyricStyle.lineChange, value: text)
+        .animation(LyricStyle.lineChange, value: model.visibleTranslation)
     }
 }

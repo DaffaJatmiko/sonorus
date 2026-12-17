@@ -7,7 +7,7 @@ import SwiftUI
 /// Dragging, with the snap to the middle of the screen, is adapted from Lyric Fever's FloatingPanel
 /// by Avi Wadhwa (MIT, see THIRD_PARTY_NOTICES.md).
 final class FloatingPanel: NSPanel {
-    private static let size = NSSize(width: 800, height: 150)
+    private static let size = NSSize(width: 800, height: 240)
     private static let positionKey = "floatingLinePosition"
     private static let snapDistance: CGFloat = 20
 

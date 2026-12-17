@@ -1,17 +1,29 @@
 import AppKit
 import SwiftUI
+import Translation
+import _Translation_SwiftUI // Normally implied, but Scripts/test.sh has to turn that off.
 
 struct SettingsView: View {
+    let model: AppModel
     @Bindable var settings: AppSettings
+    @State private var download: TranslationSession.Configuration?
     private let families = NSFontManager.shared.availableFontFamilies
 
     var body: some View {
         Form {
             Section {
-                LyricPill(text: "This is how lyrics look", style: settings.style)
-                    .frame(maxWidth: .infinity, minHeight: 120)
+                LyricPill(
+                    text: "This is how lyrics look",
+                    translation: settings.showsTranslation ? "Beginilah tampilan liriknya" : nil,
+                    style: settings.style
+                )
+                    .frame(maxWidth: .infinity, minHeight: 140)
                     .background(preview)
                     .listRowInsets(EdgeInsets())
+            }
+            Section("Translation") {
+                Toggle("Indonesian below each line", isOn: $settings.showsTranslation)
+                if settings.showsTranslation { translationStatus }
             }
             Section("Text") {
                 Picker("Font", selection: $settings.style.fontFamily) {
@@ -41,6 +53,29 @@ struct SettingsView: View {
         }
         .formStyle(.grouped)
         .frame(width: 460, height: 710)
+        .translationTask(download) { session in
+            // SwiftUI hands over the session and only this closure uses it.
+            nonisolated(unsafe) let session = session
+            // Shows macOS's own window for downloading a language.
+            try? await session.prepareTranslation()
+            model.updateTranslation()
+        }
+    }
+
+    @ViewBuilder private var translationStatus: some View {
+        if case .needsDownload(let language) = model.translation {
+            LabeledContent("This song is in \(language.name), which your Mac has to download first") {
+                Button("Download…") {
+                    if download?.source == language {
+                        download?.invalidate()
+                    } else {
+                        download = TranslationSession.Configuration(source: language, target: AppleTranslator.target)
+                    }
+                }
+            }
+        } else if model.translation == .unavailable {
+            Text("Your Mac can't translate this song").foregroundStyle(.secondary)
+        }
     }
 
     /// Half light and half dark, because lyrics have to be readable on both.
@@ -62,14 +97,18 @@ struct SettingsView: View {
 /// SwiftUI's own settings window opens behind other apps when the app has no Dock icon.
 @MainActor
 final class SettingsWindow {
+    private let model: AppModel
     private let settings: AppSettings
     private var window: NSWindow?
 
-    init(settings: AppSettings) { self.settings = settings }
+    init(model: AppModel, settings: AppSettings) {
+        self.model = model
+        self.settings = settings
+    }
 
     func show() {
         let window = window ?? {
-            let window = NSWindow(contentViewController: NSHostingController(rootView: SettingsView(settings: settings)))
+            let window = NSWindow(contentViewController: NSHostingController(rootView: SettingsView(model: model, settings: settings)))
             window.title = "Sonorus Settings"
             window.styleMask = [.titled, .closable]
             window.isReleasedWhenClosed = false

@@ -6,6 +6,7 @@ import Observation
 final class AppSettings {
     var showsFloatingLine: Bool { didSet { defaults.set(showsFloatingLine, forKey: "showsFloatingLine") } }
     var showsMenuBarLine: Bool { didSet { defaults.set(showsMenuBarLine, forKey: "showsMenuBarLine") } }
+    var showsTranslation: Bool { didSet { defaults.set(showsTranslation, forKey: "showsTranslation") } }
     var style: LyricStyle { didSet { defaults.set(try? JSONEncoder().encode(style), forKey: "lyricStyle") } }
 
     @ObservationIgnored private let defaults: UserDefaults
@@ -15,6 +16,7 @@ final class AppSettings {
         func flag(_ key: String) -> Bool { defaults.object(forKey: key) as? Bool ?? true }
         showsFloatingLine = flag("showsFloatingLine")
         showsMenuBarLine = flag("showsMenuBarLine")
+        showsTranslation = flag("showsTranslation")
         style = defaults.data(forKey: "lyricStyle")
             .flatMap { try? JSONDecoder().decode(LyricStyle.self, from: $0) } ?? LyricStyle()
     }

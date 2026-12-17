@@ -23,17 +23,21 @@ struct SonorusApp: App {
 final class AppDelegate: NSObject, NSApplicationDelegate {
     let model: AppModel
     let settings = AppSettings()
-    lazy var settingsWindow = SettingsWindow(settings: settings)
+    lazy var settingsWindow = SettingsWindow(model: model, settings: settings)
     private var panel: FloatingPanel?
 
     override init() {
         if CommandLine.arguments.contains("--demo") {
-            model = AppModel(players: [DemoPlayer()], source: DemoLyrics())
+            model = AppModel(
+                players: [DemoPlayer()], source: DemoLyrics(), translator: DemoTranslator(), settings: settings
+            )
         } else {
             let folder = URL.applicationSupportDirectory.appending(path: "Sonorus/Lyrics")
             model = AppModel(
                 players: [ScriptedPlayer.spotify(), ScriptedPlayer.appleMusic()],
-                source: LyricsStore(source: LRCLIB(), folder: folder)
+                source: LyricsStore(source: LRCLIB(), folder: folder),
+                translator: AppleTranslator(),
+                settings: settings
             )
         }
     }
@@ -43,7 +47,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let panel = FloatingPanel(content: FloatingLyricView(model: model, settings: settings)
             .onChange(of: model.isMovingFloatingLine) { [weak self] _, isMoving in
                 self?.panel?.canBeMoved = isMoving
-            })
+            }
+            .onChange(of: settings.showsTranslation) { model.updateTranslation() })
         self.panel = panel
         panel.orderFrontRegardless()
         model.start()

@@ -17,13 +17,18 @@ final class AppModel {
     private(set) var lyricsStatus = LyricsStatus.loading
     /// What to show right now, or nil to show nothing.
     private(set) var visibleText: String?
+    /// Nil while there is nothing to translate, or it hasn't been looked at yet.
+    private(set) var translation: LyricsTranslation?
 
     var isMovingFloatingLine = false
 
     @ObservationIgnored private let players: [any MusicPlayer]
     @ObservationIgnored private let source: any LyricsSource
+    @ObservationIgnored private let translator: any LyricsTranslator
+    @ObservationIgnored private let settings: AppSettings
     @ObservationIgnored private var lyricsTask: Task<Void, Never>?
     @ObservationIgnored private var lineTask: Task<Void, Never>?
+    @ObservationIgnored private var translationTask: Task<Void, Never>?
 
     /// macOS hides a menu bar item completely when it doesn't fit, and there is little room beside the notch.
     private static let menuBarLimit = 36
@@ -32,10 +37,12 @@ final class AppModel {
     /// Players normally answer within milliseconds.
     private static let answerTimeout = Duration.seconds(5)
 
-    init(players: [any MusicPlayer], source: any LyricsSource) {
+    init(players: [any MusicPlayer], source: any LyricsSource, translator: any LyricsTranslator, settings: AppSettings) {
         self.players = players
         choice = PlayerChoice(names: players.map(\.name))
         self.source = source
+        self.translator = translator
+        self.settings = settings
     }
 
     /// The music app being followed.
@@ -45,6 +52,12 @@ final class AppModel {
 
     var playback: Playback? {
         if case .playback(let playback) = reading { playback } else { nil }
+    }
+
+    /// What belongs under `visibleText`.
+    var visibleTranslation: String? {
+        guard case .translated(let lines) = translation, let visibleText else { return nil }
+        return lines[visibleText]
     }
 
     /// The line for the menu bar, or nil when there is none.
@@ -96,11 +109,26 @@ final class AppModel {
     private func loadLyrics(for track: Track) {
         lyricsTask?.cancel()
         lyricsStatus = .loading
+        translation = nil
+        translationTask?.cancel()
         lyricsTask = Task {
             let status = await findLyrics(for: track)
             guard !Task.isCancelled else { return }
             lyricsStatus = status
             followLines()
+            updateTranslation()
+        }
+    }
+
+    /// Call this when translation was switched on or off, or a language was downloaded.
+    func updateTranslation() {
+        translationTask?.cancel()
+        translation = nil
+        guard settings.showsTranslation, case .synced(let lyrics) = lyricsStatus else { return }
+        translationTask = Task {
+            let result = await translator.translate(lyrics)
+            guard !Task.isCancelled else { return }
+            translation = result
         }
     }
 

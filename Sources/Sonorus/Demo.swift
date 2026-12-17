@@ -28,3 +28,16 @@ struct DemoLyrics: LyricsSource {
         """)
     }
 }
+
+struct DemoTranslator: LyricsTranslator {
+    func translate(_ lyrics: Lyrics) async -> LyricsTranslation {
+        .translated([
+            "City lights are humming low": "Lampu kota berdengung pelan",
+            "I left the window open for you": "Kubiarkan jendela terbuka untukmu",
+            "Stay": "Tinggallah",
+            "And if the driver asks us where we're going, tell them anywhere the morning hasn't found us yet":
+                "Dan jika sopir bertanya ke mana kita pergi, jawab saja ke mana pun pagi belum menemukan kita",
+            "Anywhere at all": "Ke mana saja",
+        ])
+    }
+}
