@@ -45,6 +45,7 @@ struct SettingsView: View {
             Section("Show lyrics") {
                 Toggle("Floating above windows", isOn: $settings.showsFloatingLine)
                 Toggle("In the menu bar", isOn: $settings.showsMenuBarLine)
+                Toggle("Below the notch", isOn: $settings.showsNotchLine)
             }
             Section {
                 Button("Reset Look") { settings.style = LyricStyle() }

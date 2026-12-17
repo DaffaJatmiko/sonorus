@@ -25,6 +25,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     let settings = AppSettings()
     lazy var settingsWindow = SettingsWindow(model: model, settings: settings)
     private var panel: FloatingPanel?
+    private var notchPanel: NotchPanel?
 
     override init() {
         if CommandLine.arguments.contains("--demo") {
@@ -51,6 +52,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             .onChange(of: settings.showsTranslation) { model.updateTranslation() })
         self.panel = panel
         panel.orderFrontRegardless()
+        notchPanel = NotchPanel(model: model, settings: settings)
         model.start()
     }
 }

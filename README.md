@@ -1,6 +1,6 @@
 # sonorus
 
-Synced lyrics for the song you're playing, floating above your other windows. A native macOS 26 app with no login.
+Synced lyrics for the song you're playing, floating above your other windows, in the menu bar and below the notch. A native macOS 26 app with no login.
 
 ## Build and run
 
@@ -28,6 +28,7 @@ Run the tests with `Scripts/test.sh`.
 | What can be styled, and the starting look | `Sources/Sonorus/LyricStyle.swift` |
 | The settings window | `Sources/Sonorus/SettingsView.swift`, `AppSettings.swift` |
 | The floating line | `Sources/Sonorus/LyricPill.swift`, `FloatingLyricView.swift`, `FloatingPanel.swift` |
+| The notch | `Sources/Sonorus/NotchPanel.swift` |
 | The menu | `Sources/Sonorus/MenuContent.swift` |
 | Which line shows when | `Sources/Sonorus/AppModel.swift` |
 | Reading Spotify and Apple Music | `Sources/Sonorus/ScriptedPlayer.swift` |
@@ -44,7 +45,7 @@ Translation uses the translator built into macOS. Each language has to be downlo
 - [x] Lyrics in the menu bar
 - [x] Apple Music
 - [x] Indonesian translation, on this Mac
-- [ ] Lyrics at the notch
+- [x] Lyrics at the notch
 - [x] Settings: font, size, text colour, background and opacity
 
 Parts are adapted from Lyric Fever. See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

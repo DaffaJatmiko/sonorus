@@ -1,12 +1,12 @@
 import AppKit
 import SwiftUI
 
-/// A see-through window that stays above everything, on every desktop and over full-screen apps.
-/// It is wider than the lyric inside it, so the lyric can grow without the window resizing.
+/// The window around the floating lyric. It is larger than the lyric, so the lyric can grow without
+/// the window resizing.
 ///
 /// Dragging, with the snap to the middle of the screen, is adapted from Lyric Fever's FloatingPanel
 /// by Avi Wadhwa (MIT, see THIRD_PARTY_NOTICES.md).
-final class FloatingPanel: NSPanel {
+final class FloatingPanel: OverlayPanel {
     private static let size = NSSize(width: 800, height: 240)
     private static let positionKey = "floatingLinePosition"
     private static let snapDistance: CGFloat = 20
@@ -22,33 +22,9 @@ final class FloatingPanel: NSPanel {
     }
 
     init(content: some View) {
-        super.init(
-            contentRect: NSRect(origin: .zero, size: Self.size),
-            styleMask: [.borderless, .nonactivatingPanel],
-            backing: .buffered,
-            defer: false
-        )
-        level = .statusBar
-        collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary, .ignoresCycle]
-        backgroundColor = .clear
-        isOpaque = false
-        hasShadow = false
-        hidesOnDeactivate = false
-        isReleasedWhenClosed = false
-        ignoresMouseEvents = true
-        contentView = NSHostingView(rootView: content)
-        restorePosition()
-        NotificationCenter.default.addObserver(
-            self, selector: #selector(restorePosition),
-            name: NSApplication.didChangeScreenParametersNotification, object: nil
-        )
+        super.init(size: Self.size, content: content)
+        place()
     }
-
-    override var canBecomeKey: Bool { false }
-    override var canBecomeMain: Bool { false }
-
-    // The empty sides of the window may hang off the edge of the screen.
-    override func constrainFrameRect(_ frameRect: NSRect, to screen: NSScreen?) -> NSRect { frameRect }
 
     override func sendEvent(_ event: NSEvent) {
         switch event.type {
@@ -77,7 +53,7 @@ final class FloatingPanel: NSPanel {
 
     /// Goes back to where it was last dropped, or near the bottom of the main screen if that spot is
     /// on a screen that isn't connected.
-    @objc private func restorePosition() {
+    override func place() {
         if let saved = UserDefaults.standard.string(forKey: Self.positionKey).map(NSPointFromString),
            NSScreen.screens.contains(where: { $0.frame.contains(saved) }) {
             move(to: saved)

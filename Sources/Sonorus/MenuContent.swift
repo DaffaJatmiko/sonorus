@@ -16,6 +16,7 @@ struct MenuContent: View {
         }
         .disabled(!settings.showsFloatingLine && !model.isMovingFloatingLine)
         Toggle("Menu Bar Lyrics", isOn: $settings.showsMenuBarLine)
+        Toggle("Notch Lyrics", isOn: $settings.showsNotchLine)
         Toggle("Indonesian Translation", isOn: $settings.showsTranslation)
         Divider()
         Button("Settings…", action: openSettings)
