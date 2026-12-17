@@ -37,7 +37,7 @@ Lyrics come from [LRCLIB](https://lrclib.net), which is sent the song's title, a
 ## Version 1
 
 - [x] Floating line with Spotify
-- [ ] Lyrics in the menu bar
+- [x] Lyrics in the menu bar
 - [ ] Apple Music
 - [ ] Indonesian translation, on this Mac
 - [ ] Lyrics at the notch

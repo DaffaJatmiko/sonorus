@@ -7,8 +7,14 @@ struct SonorusApp: App {
     @NSApplicationDelegateAdaptor private var delegate: AppDelegate
 
     var body: some Scene {
-        MenuBarExtra("Sonorus", systemImage: "music.note") {
+        MenuBarExtra {
             MenuContent(model: delegate.model)
+        } label: {
+            if let text = delegate.model.menuBarText {
+                Text(text)
+            } else {
+                Image(systemName: "music.note").accessibilityLabel("Sonorus")
+            }
         }
     }
 }

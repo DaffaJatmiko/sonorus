@@ -13,6 +13,7 @@ struct MenuContent: View {
             model.isMovingFloatingLine.toggle()
         }
         .disabled(!model.showsFloatingLine && !model.isMovingFloatingLine)
+        Toggle("Menu Bar Lyrics", isOn: $model.showsMenuBarLine)
         Divider()
         Button("Quit Sonorus") { NSApp.terminate(nil) }
             .keyboardShortcut("q")
