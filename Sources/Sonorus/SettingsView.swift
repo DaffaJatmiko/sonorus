@@ -210,7 +210,7 @@ private struct SliderRow: View {
                 // Rounded here rather than with the slider's own step, which draws a tick mark for every value.
                 Slider(value: Binding(
                     get: { value },
-                    set: { value = step.map { step in ($0 / step).rounded() * step } ?? $0 }
+                    set: { new in value = step.map { (new / $0).rounded() * $0 } ?? new }
                 ), in: range)
                 Text(format(value))
                     .monospacedDigit()
