@@ -260,6 +260,10 @@ struct NowPlayingView: View {
                         .onChanged { _ in onMove(false) }
                         .onEnded { _ in onMove(true) }
                 )
+                .padding(CardPanel.border)
+                // macOS sends clicks on fully see-through pixels to the window behind. This is too faint to
+                // see, but makes the border around the card, and its rounded corners, grabbable for resizing.
+                .background(Color.black.opacity(0.012), in: .rect(cornerRadius: NowPlayingCard.corner + CardPanel.border))
                 .transition(.opacity)
             }
         }

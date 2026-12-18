@@ -1,4 +1,5 @@
 import AppKit
+import os
 import SonorusCore
 import SwiftUI
 
@@ -8,8 +9,11 @@ import SwiftUI
 /// The window is exactly as big as the card, so clicks beside the card still reach whatever is behind.
 /// Its top-left corner stays put when the card grows or shrinks by itself.
 final class CardPanel: OverlayPanel {
+    private static let log = Logger(subsystem: "local.sonorus.app", category: "Card")
     private static let positionKey = "nowPlayingTopLeft"
     private static let margin: CGFloat = 14
+    /// An invisible strip around the card where dragging resizes it, as around ordinary windows.
+    static let border: CGFloat = 6
 
     private let settings: AppSettings
     private var topLeft = NSPoint.zero
@@ -42,8 +46,8 @@ final class CardPanel: OverlayPanel {
            NSScreen.screens.contains(where: { $0.frame.contains(saved) }) {
             topLeft = saved
         } else if let screen = NSScreen.screens.first {
-            topLeft = NSPoint(x: screen.visibleFrame.maxX - settings.card.width - Self.margin,
-                              y: screen.visibleFrame.maxY - Self.margin)
+            topLeft = NSPoint(x: screen.visibleFrame.maxX - settings.card.width - Self.margin - Self.border,
+                              y: screen.visibleFrame.maxY - Self.margin + Self.border)
         }
         applyFrame()
     }
@@ -91,7 +95,7 @@ final class CardPanel: OverlayPanel {
 
     private func edges(at point: NSPoint) -> ResizeEdges {
         // Without lyrics the card is as tall as what it shows, so only its width changes.
-        ResizeEdges(at: point, in: frame.size, allowsHeight: settings.card.showsLyrics)
+        ResizeEdges(at: point, in: frame.size, edge: Self.border + 5, corner: 24, allowsHeight: settings.card.showsLyrics)
     }
 
     override func mouseMoved(with event: NSEvent) {
@@ -109,17 +113,20 @@ final class CardPanel: OverlayPanel {
             let edges = edges(at: event.locationInWindow)
             guard !edges.isEmpty else { return super.sendEvent(event) }
             resizing = (edges, NSEvent.mouseLocation, frame)
+            Self.log.info("Resizing from edges \(edges.rawValue, privacy: .public)")
         case .leftMouseDragged where resizing != nil:
             guard let (edges, start, startFrame) = resizing else { return }
             let mouse = NSEvent.mouseLocation
+            // The window is the card plus its border on each side.
+            let extra = Self.border * 2
             let next = edges.resize(
                 startFrame, by: CGVector(dx: mouse.x - start.x, dy: mouse.y - start.y),
-                widths: CardOptions.widths.lowerBound...CardOptions.widths.upperBound,
-                heights: CardOptions.heights.lowerBound...CardOptions.heights.upperBound
+                widths: (CardOptions.widths.lowerBound + extra)...(CardOptions.widths.upperBound + extra),
+                heights: (CardOptions.heights.lowerBound + extra)...(CardOptions.heights.upperBound + extra)
             )
             topLeft = NSPoint(x: next.minX, y: next.maxY)
-            settings.card.width = next.width
-            if edges.contains(.top) || edges.contains(.bottom) { settings.card.height = next.height }
+            settings.card.width = next.width - extra
+            if edges.contains(.top) || edges.contains(.bottom) { settings.card.height = next.height - extra }
             // The card redraws at its new size and the window follows it in `fit`.
         case .leftMouseUp where resizing != nil:
             resizing = nil
