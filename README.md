@@ -11,6 +11,10 @@ Scripts/build-app.sh
 open build/Sonorus.app
 ```
 
+To install it in Applications instead, so Spotlight and Launchpad find it, run `Scripts/install.sh`.
+
+If the menu bar is too full to show Sonorus, open Sonorus again from Spotlight or Applications. That brings up its settings window, which has everything the menu has.
+
 The first time, macOS asks whether Sonorus may control Spotify, and the same for Music. It only uses this to read the current song and position.
 
 To work on the looks without playing music, run the demo song. Quit Sonorus first if it's open.

@@ -55,4 +55,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         notchPanel = NotchPanel(model: model, settings: settings)
         model.start()
     }
+
+    /// The menu bar icon can be hidden when the menu bar is full, so opening Sonorus again (from
+    /// Spotlight, Launchpad or Finder) shows the settings window instead.
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows: Bool) -> Bool {
+        settingsWindow.show()
+        return false
+    }
 }

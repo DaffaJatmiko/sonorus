@@ -44,6 +44,12 @@ struct SettingsView: View {
             }
             Section("Show lyrics") {
                 Toggle("Floating above windows", isOn: $settings.showsFloatingLine)
+                LabeledContent("Position") {
+                    Button(model.isMovingFloatingLine ? "Done Moving" : "Move Lyrics") {
+                        model.isMovingFloatingLine.toggle()
+                    }
+                    .disabled(!settings.showsFloatingLine && !model.isMovingFloatingLine)
+                }
                 Toggle("In the menu bar", isOn: $settings.showsMenuBarLine)
                 Toggle("Below the notch", isOn: $settings.showsNotchLine)
             }
@@ -51,9 +57,17 @@ struct SettingsView: View {
                 Button("Reset Look") { settings.style = LyricStyle() }
                     .disabled(settings.style == LyricStyle())
             }
+            Section {
+                LabeledContent {
+                    Button("Quit Sonorus") { NSApp.terminate(nil) }
+                } label: {
+                    Text("Can't see Sonorus in the menu bar?")
+                    Text("Open Sonorus again from Spotlight or Applications to come back here.")
+                }
+            }
         }
         .formStyle(.grouped)
-        .frame(width: 460, height: 710)
+        .frame(width: 460, height: 820)
         .translationTask(download) { session in
             // SwiftUI hands over the session and only this closure uses it.
             nonisolated(unsafe) let session = session
