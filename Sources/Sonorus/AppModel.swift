@@ -19,6 +19,8 @@ final class AppModel {
     private(set) var visibleText: String?
     /// Nil while there is nothing to translate, or it hasn't been looked at yet.
     private(set) var translation: LyricsTranslation?
+    /// A language macOS is downloading so this song can be translated.
+    private(set) var downloadingLanguage: Locale.Language?
 
     var isMovingFloatingLine = false
 
@@ -29,6 +31,7 @@ final class AppModel {
     @ObservationIgnored private var lyricsTask: Task<Void, Never>?
     @ObservationIgnored private var lineTask: Task<Void, Never>?
     @ObservationIgnored private var translationTask: Task<Void, Never>?
+    @ObservationIgnored private var downloadTask: Task<Void, Never>?
 
     /// macOS hides a menu bar item completely when it doesn't fit, and there is little room beside the notch.
     private static let menuBarLimit = 36
@@ -129,6 +132,23 @@ final class AppModel {
             let result = await translator.translate(lyrics)
             guard !Task.isCancelled else { return }
             translation = result
+        }
+    }
+
+    /// macOS keeps downloading after its download window closes, and says nothing when it's done, so
+    /// this checks every few seconds and translates the song once the language is ready.
+    func waitForDownload(of language: Locale.Language) {
+        downloadTask?.cancel()
+        downloadingLanguage = language
+        downloadTask = Task {
+            // Gives up after 15 minutes, in case the download was cancelled.
+            for _ in 0..<180 {
+                if await translator.isReady(language) { break }
+                try? await Task.sleep(for: .seconds(5))
+                if Task.isCancelled { return }
+            }
+            downloadingLanguage = nil
+            updateTranslation()
         }
     }
 

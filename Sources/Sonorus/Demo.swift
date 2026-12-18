@@ -30,6 +30,8 @@ struct DemoLyrics: LyricsSource {
 }
 
 struct DemoTranslator: LyricsTranslator {
+    func isReady(_ language: Locale.Language) async -> Bool { true }
+
     func translate(_ lyrics: Lyrics) async -> LyricsTranslation {
         .translated([
             "City lights are humming low": "Lampu kota berdengung pelan",

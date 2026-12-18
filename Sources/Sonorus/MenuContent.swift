@@ -53,7 +53,9 @@ struct MenuContent: View {
     @ViewBuilder private var lyricsStatus: some View {
         switch model.lyricsStatus {
         case .synced:
-            if case .needsDownload(let language) = model.translation {
+            if case .needsDownload(let language) = model.translation, model.downloadingLanguage == language {
+                Text("Downloading \(language.name) to translate this song…")
+            } else if case .needsDownload(let language) = model.translation {
                 Button("Download \(language.name) to Translate This Song…", action: openSettings)
             }
         case .loading: Text("Looking for lyrics…")

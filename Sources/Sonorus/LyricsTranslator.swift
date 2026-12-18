@@ -14,6 +14,8 @@ enum LyricsTranslation: Equatable, Sendable {
 
 protocol LyricsTranslator: Sendable {
     func translate(_ lyrics: Lyrics) async -> LyricsTranslation
+    /// Whether songs in this language can be translated without downloading anything.
+    func isReady(_ language: Locale.Language) async -> Bool
 }
 
 /// Uses the translator built into macOS. Lyrics never leave the Mac.
@@ -21,6 +23,10 @@ struct AppleTranslator: LyricsTranslator {
     static let target = Locale.Language(identifier: "id")
     /// Malay is so close to Indonesian that the two get mistaken for each other.
     private static let understood: Set<String> = ["id", "ms"]
+
+    func isReady(_ language: Locale.Language) async -> Bool {
+        await LanguageAvailability().status(from: language, to: Self.target) == .installed
+    }
 
     func translate(_ lyrics: Lyrics) async -> LyricsTranslation {
         guard let language = lyrics.language, let code = language.languageCode?.identifier,

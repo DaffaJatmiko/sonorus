@@ -83,14 +83,23 @@ struct SettingsView: View {
         .translationTask(download) { session in
             // SwiftUI hands over the session and only this closure uses it.
             nonisolated(unsafe) let session = session
-            // Shows macOS's own window for downloading a language.
+            guard let language = download?.source else { return }
+            // Shows macOS's own window for downloading a language. It can report an error even when the
+            // download went ahead, so Sonorus waits for the language either way.
             try? await session.prepareTranslation()
-            model.updateTranslation()
+            model.waitForDownload(of: language)
         }
     }
 
     @ViewBuilder private var translationStatus: some View {
-        if case .needsDownload(let language) = model.translation {
+        if case .needsDownload(let language) = model.translation, model.downloadingLanguage == language {
+            LabeledContent {
+                ProgressView().controlSize(.small)
+            } label: {
+                Text("Downloading \(language.name)…")
+                Text("This takes a few minutes. The lyrics will be translated when it's done.")
+            }
+        } else if case .needsDownload(let language) = model.translation {
             LabeledContent("This song is in \(language.name), which your Mac has to download first") {
                 Button("Download…") {
                     if download?.source == language {
@@ -164,6 +173,8 @@ final class SettingsWindow {
             return window
         }()
         self.window = window
+        // The language may have been downloaded in System Settings meanwhile.
+        if case .needsDownload = model.translation, model.downloadingLanguage == nil { model.updateTranslation() }
         NSApp.activate()
         window.makeKeyAndOrderFront(nil)
     }
