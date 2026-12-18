@@ -15,6 +15,8 @@ struct DemoPlayer: MusicPlayer {
 
     func artwork(of track: Track) async -> Data? { nil }
 
+    func perform(_ command: PlayerCommand) async {}
+
     func changes() -> AsyncStream<Void> { AsyncStream { $0.finish() } }
 }
 

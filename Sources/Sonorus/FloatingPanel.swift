@@ -39,14 +39,6 @@ final class FloatingPanel: OverlayPanel {
                       startingPoint: { NSPoint(x: $0.visibleFrame.midX, y: $0.visibleFrame.minY + 90) }, content: content)
     }
 
-    /// The now-playing card, in the top right corner.
-    static func nowPlaying(content: some View) -> FloatingPanel {
-        FloatingPanel(size: NowPlayingCard.panelSize, positionKey: "nowPlayingPosition", snapsToMiddle: false,
-                      startingPoint: {
-                          NSPoint(x: $0.visibleFrame.maxX - NowPlayingCard.width / 2 - 14,
-                                  y: $0.visibleFrame.maxY - NowPlayingCard.height / 2 - 12)
-                      }, content: content)
-    }
 
     override func sendEvent(_ event: NSEvent) {
         switch event.type {

@@ -139,6 +139,7 @@ private struct LyricsPage: View {
                 Toggle("Floating above windows", isOn: $settings.showsFloatingLine)
                 Toggle("In the menu bar", isOn: $settings.showsMenuBarLine)
                 Toggle("Below the notch", isOn: $settings.showsNotchLine)
+                Toggle("In the now-playing card", isOn: $settings.card.showsLyrics)
                 LabeledContent("Position on screen") {
                     Button(model.isMovingFloatingLine ? "Done Moving" : "Move Lyrics and Card") {
                         model.isMovingFloatingLine.toggle()
@@ -233,38 +234,81 @@ private struct SliderRow: View {
 private struct NowPlayingPage: View {
     let model: AppModel
     @Bindable var settings: AppSettings
+    @Environment(SettingsNavigation.self) private var navigation
 
     private static let example = Track(id: "example", title: "Television / So Far So Good", artist: "Rex Orange County",
                                        album: "Pony", duration: 204)
+    private static let exampleLines = CardLyrics.Content.lines(
+        ["I've been thinking 'bout the way you laugh", "So far, so good, I'm doing fine",
+         "Don't you worry 'bout me", "I'll be waiting by the phone"],
+        current: 1, translation: "Sejauh ini baik, aku baik-baik saja"
+    )
+
+    /// The preview is smaller than the real card can be, so the page stays readable.
+    private var previewOptions: CardOptions {
+        var options = settings.card
+        options.width = min(options.width, 340)
+        options.height = 340
+        return options
+    }
 
     var body: some View {
         Form {
             Section {
                 NowPlayingCard(
                     track: model.playback?.track ?? Self.example,
-                    playback: model.playback ?? Playback(track: Self.example, isPlaying: false, position: 86, measuredAt: .now),
+                    playback: model.playback ?? Playback(track: Self.example, isPlaying: true, position: 86, measuredAt: .now),
                     artwork: model.artwork,
-                    style: settings.style
+                    style: settings.style,
+                    options: previewOptions,
+                    lyrics: Self.exampleLines
                 )
-                .frame(maxWidth: .infinity, minHeight: 170)
+                .padding(.vertical, 20)
+                .frame(maxWidth: .infinity)
                 .background {
                     LinearGradient(colors: [Color(red: 0.17, green: 0.35, blue: 0.46), Color(red: 0.78, green: 0.42, blue: 0.52)],
                                    startPoint: .topLeading, endPoint: .bottomTrailing)
                 }
                 .listRowInsets(EdgeInsets())
+                .animation(LyricStyle.lineChange, value: settings.card)
             }
             Section {
                 Toggle(isOn: $settings.showsNowPlaying) {
                     Text("Show the now-playing card")
-                    Text("The song, artist, album and how far along it is, floating in a corner. Hidden when nothing is playing.")
+                    Text("Floats in a corner while a song is playing or paused.")
                 }
+            }
+            Section("Show on the card") {
+                Toggle("Lyrics", isOn: $settings.card.showsLyrics)
+                Toggle("Cover", isOn: $settings.card.showsCover)
+                Toggle("Song name", isOn: $settings.card.showsTitle)
+                Toggle("Artist", isOn: $settings.card.showsArtist)
+                Toggle("Album", isOn: $settings.card.showsAlbum)
+                Toggle("Progress", isOn: $settings.card.showsProgress)
+                Toggle(isOn: $settings.card.showsButtons) {
+                    Text("Previous, play and next buttons")
+                    Text("With buttons, the card catches clicks instead of letting them through to the window behind.")
+                }
+            }
+            .disabled(!settings.showsNowPlaying)
+            Section("Size and position") {
                 LabeledContent {
                     Button(model.isMovingFloatingLine ? "Done Moving" : "Move Lyrics and Card") {
                         model.isMovingFloatingLine.toggle()
                     }
                 } label: {
-                    Text("Position on screen")
-                    Text("Drag the card anywhere, then click Done Moving.")
+                    Text("Move or resize")
+                    Text("Drag the card to move it. Drag its bottom-right corner to resize it. Bigger cards show more lines.")
+                }
+                LabeledContent {
+                    Button("Reset Size") {
+                        settings.card.width = CardOptions().width
+                        settings.card.height = CardOptions().height
+                    }
+                    .disabled(settings.card.width == CardOptions().width && settings.card.height == CardOptions().height)
+                } label: {
+                    Text("Size")
+                    Text("\(Int(settings.card.width)) × \(settings.card.showsLyrics ? "\(Int(settings.card.height))" : "fits content") points")
                 }
             }
             Section {
@@ -277,8 +321,6 @@ private struct NowPlayingPage: View {
             }
         }
     }
-
-    @Environment(SettingsNavigation.self) private var navigation
 }
 
 // MARK: - Translation

@@ -47,8 +47,13 @@ public struct Lyrics: Equatable, Sendable {
 
     /// The line being sung, or nil before the first one.
     public func line(at position: TimeInterval) -> LyricLine? {
+        lineIndex(at: position).map { lines[$0] }
+    }
+
+    /// Where in `lines` the line being sung is, or nil before the first one.
+    public func lineIndex(at position: TimeInterval) -> Int? {
         let next = firstIndex(after: position)
-        return next > 0 ? lines[next - 1] : nil
+        return next > 0 ? next - 1 : nil
     }
 
     /// When the line after `position` starts, or nil once the last one is showing.

@@ -38,6 +38,14 @@ import Testing
         #expect(lyrics.nextStart(after: 10) == 20)
         #expect(lyrics.nextStart(after: 20) == nil)
     }
+
+    @Test func findsWhereTheLineBeingSungIs() {
+        let lyrics = Lyrics(lines: [LyricLine(start: 10, text: "a"), LyricLine(start: 20, text: "a")])
+        #expect(lyrics.lineIndex(at: 5) == nil)
+        #expect(lyrics.lineIndex(at: 15) == 0)
+        // Repeated lines are told apart by where they are.
+        #expect(lyrics.lineIndex(at: 25) == 1)
+    }
 }
 
 @Suite struct PlaybackTests {

@@ -33,7 +33,7 @@ Run the tests with `Scripts/test.sh`.
 | The app icon (then run `Scripts/make-icon.sh`) | `Scripts/make-icon.swift` |
 | The settings window | `Sources/Sonorus/SettingsView.swift`, `AppSettings.swift` |
 | The floating line | `Sources/Sonorus/LyricPill.swift`, `FloatingLyricView.swift`, `FloatingPanel.swift` |
-| The now-playing card | `Sources/Sonorus/NowPlayingCard.swift` |
+| The now-playing card | `Sources/Sonorus/NowPlayingCard.swift`, `CardOptions.swift`, `CardPanel.swift` |
 | The notch | `Sources/Sonorus/NotchPanel.swift` |
 | The menu | `Sources/Sonorus/MenuContent.swift` |
 | Which line shows when | `Sources/Sonorus/AppModel.swift` |
@@ -59,5 +59,6 @@ Translation uses the translator built into macOS. Each language has to be downlo
 - [x] Ready-made styles, and text opacity next to background opacity
 - [x] Settings window with a sidebar and a live preview
 - [x] Now-playing card: cover, song, artist, album and progress
+- [x] Lyrics in the card like Spotify's, previous/play/next buttons, a switch for each part, resizable by dragging its corner
 
 Parts are adapted from Lyric Fever. See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

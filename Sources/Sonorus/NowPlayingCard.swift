@@ -2,48 +2,66 @@ import AppKit
 import SonorusCore
 import SwiftUI
 
-/// The song playing, in a card that floats in a corner. It uses the colours of the lyrics.
+/// The song playing, in a card that floats in a corner. It uses the colours of the lyrics, and shows
+/// whichever parts `options` asks for.
 struct NowPlayingCard: View {
     let track: Track
     let playback: Playback?
     let artwork: Data?
     let style: LyricStyle
+    let options: CardOptions
+    var lyrics = CardLyrics.Content.none
+    /// Nil in previews, where the buttons are only for show.
+    var control: ((PlayerCommand) -> Void)?
 
-    static let width: CGFloat = 300
-    static let height: CGFloat = 112
-    /// Room around the card for its shadow and for dragging.
-    static let panelSize = NSSize(width: width + 60, height: height + 60)
-    private static let corner: CGFloat = 20
+    static let corner: CGFloat = 22
 
     private var text: Color { style.textColor.color.opacity(style.textOpacity) }
+    private var hasHeader: Bool {
+        options.showsCover || options.showsTitle || options.showsArtist || options.showsAlbum
+    }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            HStack(spacing: 12) {
-                cover
-                VStack(alignment: .leading, spacing: 2) {
+        VStack(alignment: .leading, spacing: 12) {
+            if hasHeader { header }
+            if options.showsLyrics {
+                CardLyrics(content: lyrics, style: style)
+                    .frame(maxHeight: .infinity)
+            }
+            if options.showsProgress, let playback, track.duration > 0 {
+                ProgressRow(playback: playback, duration: track.duration)
+            }
+            if options.showsButtons { buttons }
+        }
+        .foregroundStyle(text)
+        .padding(14)
+        .frame(width: options.width, alignment: .leading)
+        .frame(height: options.showsLyrics ? options.height : nil)
+        .background(style.backgroundColor.color.opacity(style.backgroundOpacity), in: .rect(cornerRadius: Self.corner))
+        .glassEffect(.clear, in: .rect(cornerRadius: Self.corner))
+        .environment(\.colorScheme, .dark)
+    }
+
+    private var header: some View {
+        HStack(spacing: 12) {
+            if options.showsCover { cover }
+            VStack(alignment: .leading, spacing: 2) {
+                if options.showsTitle {
                     HStack(spacing: 5) {
-                        Text(track.title).font(.system(size: 13.5, weight: .semibold))
+                        Text(track.title).font(.system(size: 14, weight: .semibold))
                         if playback?.isPlaying == false {
                             Image(systemName: "pause.fill").font(.system(size: 9)).opacity(0.7)
                         }
                     }
-                    Text(track.artist).font(.system(size: 12)).opacity(0.78)
-                    if !track.album.isEmpty {
-                        Text(track.album).font(.system(size: 12)).opacity(0.55)
-                    }
                 }
-                .lineLimit(1)
-                Spacer(minLength: 0)
+                if options.showsArtist { Text(track.artist).font(.system(size: 12)).opacity(0.78) }
+                if options.showsAlbum, !track.album.isEmpty {
+                    Text(track.album).font(.system(size: 12)).opacity(0.55)
+                }
             }
-            if let playback, track.duration > 0 { ProgressRow(playback: playback, duration: track.duration) }
+            .lineLimit(1)
+            Spacer(minLength: 0)
         }
-        .foregroundStyle(text)
-        .padding(12)
-        .frame(width: Self.width)
-        .background(style.backgroundColor.color.opacity(style.backgroundOpacity), in: .rect(cornerRadius: Self.corner))
-        .glassEffect(.clear, in: .rect(cornerRadius: Self.corner))
-        .environment(\.colorScheme, .dark)
         .accessibilityElement(children: .combine)
     }
 
@@ -54,14 +72,106 @@ struct NowPlayingCard: View {
             } else {
                 ZStack {
                     LinearGradient(colors: [.purple, .pink], startPoint: .topLeading, endPoint: .bottomTrailing)
-                    Image(systemName: "music.note").font(.system(size: 22, weight: .semibold)).foregroundStyle(.white)
+                    Image(systemName: "music.note").font(.system(size: 20, weight: .semibold)).foregroundStyle(.white)
                 }
             }
         }
-        .frame(width: 58, height: 58)
+        .frame(width: 54, height: 54)
         .clipShape(.rect(cornerRadius: 10))
         .shadow(color: .black.opacity(0.25), radius: 4, y: 2)
-        .transition(.opacity)
+        .accessibilityHidden(true)
+    }
+
+    private var buttons: some View {
+        HStack(spacing: 34) {
+            button(.previous, symbol: "backward.fill", size: 15, label: "Previous")
+            button(.playPause, symbol: playback?.isPlaying == true ? "pause.fill" : "play.fill", size: 21,
+                   label: playback?.isPlaying == true ? "Pause" : "Play")
+            button(.next, symbol: "forward.fill", size: 15, label: "Next")
+        }
+        .frame(maxWidth: .infinity)
+    }
+
+    private func button(_ command: PlayerCommand, symbol: String, size: CGFloat, label: String) -> some View {
+        Button {
+            control?(command)
+        } label: {
+            Image(systemName: symbol)
+                .font(.system(size: size))
+                .frame(width: 34, height: 28)
+                .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(label)
+    }
+}
+
+/// The song's lyrics scrolling along, with the line being sung bright and the others faded.
+struct CardLyrics: View {
+    enum Content: Equatable {
+        case none
+        case message(String)
+        case lines([String], current: Int?, translation: String?)
+    }
+
+    let content: Content
+    let style: LyricStyle
+
+    var body: some View {
+        switch content {
+        case .none:
+            Color.clear
+        case .message(let message):
+            Text(message)
+                .font(.system(size: 13))
+                .opacity(0.6)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+        case .lines(let lines, let current, let translation):
+            ScrollViewReader { scroller in
+                ScrollView(.vertical) {
+                    VStack(alignment: .leading, spacing: 12) {
+                        ForEach(lines.indices, id: \.self) { index in
+                            line(lines[index], index: index, current: current,
+                                 translation: index == current ? translation : nil)
+                                .id(index)
+                        }
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.vertical, 6)
+                }
+                .scrollIndicators(.never)
+                .scrollDisabled(true)
+                .mask {
+                    LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black, location: 0.12),
+                                           .init(color: .black, location: 0.82), .init(color: .clear, location: 1)],
+                                   startPoint: .top, endPoint: .bottom)
+                }
+                .onAppear { scroller.scrollTo(current ?? 0, anchor: Self.anchor) }
+                .onChange(of: current) { _, now in
+                    withAnimation(.smooth(duration: 0.5)) { scroller.scrollTo(now ?? 0, anchor: Self.anchor) }
+                }
+            }
+        }
+    }
+
+    /// The line being sung sits a third of the way down, so earlier lines stay in view above it.
+    private static let anchor = UnitPoint(x: 0, y: 0.33)
+
+    private func line(_ text: String, index: Int, current: Int?, translation: String?) -> some View {
+        let isCurrent = index == current
+        let isPast = current.map { index < $0 } ?? false
+        return VStack(alignment: .leading, spacing: 3) {
+            Text(text.isEmpty ? "♪" : text)
+                .font(style.font(size: 17))
+            if let translation {
+                Text(translation)
+                    .font(style.font(size: 13))
+                    .opacity(0.8)
+            }
+        }
+        .opacity(isCurrent ? 1 : isPast ? 0.35 : 0.55)
+        .fixedSize(horizontal: false, vertical: true)
+        .animation(.smooth(duration: 0.4), value: isCurrent)
     }
 }
 
@@ -90,41 +200,70 @@ private struct ProgressRow: View {
                 .opacity(0.65)
             }
         }
+        .accessibilityElement()
+        .accessibilityLabel("\(Self.time(playback.position)) of \(Self.time(duration))")
     }
 
     private static func time(_ seconds: TimeInterval) -> String {
-        let whole = Int(seconds.rounded(.down))
+        let whole = Int(max(seconds, 0).rounded(.down))
         return "\(whole / 60):" + String(format: "%02d", whole % 60)
     }
 }
 
 /// The card in its floating window: shown while something is playing or paused, and while moving.
+/// Reports its size, so the window can fit around it exactly and not block clicks next to it.
 struct NowPlayingView: View {
     let model: AppModel
     let settings: AppSettings
+    let onSize: (CGSize) -> Void
 
     private static let placeholder = Track(id: "", title: "Now playing", artist: "Drag me anywhere", album: "", duration: 0)
 
     private var track: Track? {
+        guard settings.card.showsAnything else { return nil }
         if let track = model.playback?.track, settings.showsNowPlaying || model.isMovingFloatingLine { return track }
         return model.isMovingFloatingLine ? Self.placeholder : nil
     }
 
+    private var lyrics: CardLyrics.Content {
+        switch model.lyricsStatus {
+        case .loading: return .message("Looking for lyrics…")
+        case .instrumental: return .message("Instrumental")
+        case .notFound: return .message("No lyrics for this song")
+        case .failed: return .message("Couldn't reach the lyrics database")
+        case .synced(let lyrics):
+            let lines = lyrics.lines.map(\.text)
+            let current = model.currentLineIndex
+            let translation = settings.showsTranslation ? current.flatMap { model.translation(of: lines[$0]) } : nil
+            return .lines(lines, current: current, translation: translation)
+        }
+    }
+
     var body: some View {
-        ZStack {
+        VStack(spacing: 0) {
             if let track {
-                NowPlayingCard(track: track, playback: model.playback, artwork: model.artwork, style: settings.style)
-                    .shadow(color: .black.opacity(0.2), radius: 14, y: 5)
-                    .overlay {
-                        if model.isMovingFloatingLine {
-                            RoundedRectangle(cornerRadius: 20)
-                                .strokeBorder(.white.opacity(0.9), style: StrokeStyle(lineWidth: 2, dash: [7, 5]))
-                        }
+                NowPlayingCard(
+                    track: track, playback: model.playback, artwork: model.artwork, style: settings.style,
+                    options: settings.card, lyrics: lyrics, control: model.control
+                )
+                .overlay {
+                    if model.isMovingFloatingLine {
+                        RoundedRectangle(cornerRadius: NowPlayingCard.corner)
+                            .strokeBorder(.white.opacity(0.9), style: StrokeStyle(lineWidth: 2, dash: [7, 5]))
+                        // Where to drag to change the size.
+                        Image(systemName: "arrow.down.right")
+                            .font(.system(size: 11, weight: .bold))
+                            .foregroundStyle(.white)
+                            .padding(7)
+                            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
                     }
-                    .transition(.opacity.combined(with: .scale(scale: 0.96)))
+                }
+                .transition(.opacity)
             }
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .fixedSize()
+        .onGeometryChange(for: CGSize.self) { $0.size } action: { onSize($0) }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .animation(LyricStyle.lineChange, value: track)
         .animation(LyricStyle.lineChange, value: model.artwork)
     }

@@ -20,6 +20,8 @@ final class AppModel {
     private(set) var visibleText: String?
     /// Nil while there is nothing to translate, or it hasn't been looked at yet.
     private(set) var translation: LyricsTranslation?
+    /// Which of the lyrics' lines is being sung, also while paused. Nil before the first line or without lyrics.
+    private(set) var currentLineIndex: Int?
     /// The cover of the song playing, as image data. Nil while it loads or when there is none.
     private(set) var artwork: Data?
     /// A language macOS is downloading so this song can be translated.
@@ -66,6 +68,25 @@ final class AppModel {
     var visibleTranslation: String? {
         guard case .translated(let lines) = translation, let visibleText else { return nil }
         return lines[visibleText]
+    }
+
+    var lyrics: Lyrics? {
+        if case .synced(let lyrics) = lyricsStatus { lyrics } else { nil }
+    }
+
+    /// The Indonesian for one line of the song, if it has been translated.
+    func translation(of line: String) -> String? {
+        guard case .translated(let lines) = translation else { return nil }
+        return lines[line]
+    }
+
+    /// Previous, play/pause or next, sent to the music app being followed.
+    func control(_ command: PlayerCommand) {
+        guard let player = players.first(where: { $0.name == playerName }) else { return }
+        Task {
+            await player.perform(command)
+            await refresh(player)
+        }
     }
 
     /// The line for the menu bar, or nil when there is none.
@@ -218,6 +239,9 @@ final class AppModel {
 
     /// Returns how long until the text changes, or nil if it won't by itself.
     private func showCurrentLine() -> TimeInterval? {
+        let position = (playback?.position(at: Date()) ?? 0) + Self.headStart
+        let index = lyrics?.lineIndex(at: position)
+        if index != currentLineIndex { currentLineIndex = index }
         guard let playback, playback.isPlaying else {
             visibleText = problem
             return nil
@@ -227,7 +251,6 @@ final class AppModel {
             visibleText = songName
             return nil
         }
-        let position = playback.position(at: Date()) + Self.headStart
         switch lyrics.line(at: position)?.text {
         case nil: visibleText = songName
         case "": visibleText = "♪"

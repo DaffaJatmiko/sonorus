@@ -1,6 +1,10 @@
 import Foundation
 import SonorusCore
 
+enum PlayerCommand {
+    case previous, playPause, next
+}
+
 /// Something that plays music.
 protocol MusicPlayer: Sendable {
     var name: String { get }
@@ -8,6 +12,7 @@ protocol MusicPlayer: Sendable {
     func read() async -> PlayerReading
     /// The album cover of `track`, if it is still the one playing.
     func artwork(of track: Track) async -> Data?
+    func perform(_ command: PlayerCommand) async
     /// Delivers a value whenever the player starts, stops or changes song.
     @MainActor func changes() -> AsyncStream<Void>
 }

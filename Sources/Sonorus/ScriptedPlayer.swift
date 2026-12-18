@@ -70,11 +70,25 @@ actor ScriptedPlayer: MusicPlayer {
         )
     }
 
-    func artwork(of track: Track) async -> Data? {
+    func perform(_ command: PlayerCommand) {
+        guard let player = connectedPlayer() else { return }
+        switch command {
+        case .previous: player.previousTrack?()
+        case .playPause: player.playpause?()
+        case .next: player.nextTrack?()
+        }
+    }
+
+    /// The app, if it is open and Sonorus may already talk to it.
+    private func connectedPlayer() -> (any ScriptedApplication)? {
         guard let app = NSRunningApplication.runningApplications(withBundleIdentifier: bundleID).first,
-              permission(for: app.processIdentifier, askIfNeeded: false) == noErr,
-              let player = SBApplication(processIdentifier: app.processIdentifier) as (any ScriptedApplication)?,
-              let current = player.currentTrack, trackID(current) == track.id
+              permission(for: app.processIdentifier, askIfNeeded: false) == noErr
+        else { return nil }
+        return SBApplication(processIdentifier: app.processIdentifier)
+    }
+
+    func artwork(of track: Track) async -> Data? {
+        guard let player = connectedPlayer(), let current = player.currentTrack, trackID(current) == track.id
         else { return nil }
         switch trackArtwork(current) {
         case .link(let link):
@@ -174,6 +188,9 @@ actor ScriptedPlayer: MusicPlayer {
     @objc optional var currentTrack: SBObject { get }
     @objc optional var playerState: PlayerState { get }
     @objc optional var playerPosition: Double { get }
+    @objc optional func playpause()
+    @objc optional func nextTrack()
+    @objc optional func previousTrack()
 }
 
 @objc private protocol ScriptedTrack {

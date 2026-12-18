@@ -25,7 +25,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     let settings = AppSettings()
     lazy var settingsWindow = SettingsWindow(model: model, settings: settings)
     private var panel: FloatingPanel?
-    private var nowPlayingPanel: FloatingPanel?
+    private var nowPlayingPanel: CardPanel?
     private var notchPanel: NotchPanel?
 
     override init() {
@@ -54,7 +54,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             .onChange(of: settings.showsTranslation) { model.updateTranslation() })
         self.panel = panel
         panel.orderFrontRegardless()
-        let nowPlayingPanel = FloatingPanel.nowPlaying(content: NowPlayingView(model: model, settings: settings))
+        let nowPlayingPanel = CardPanel(model: model, settings: settings)
         self.nowPlayingPanel = nowPlayingPanel
         nowPlayingPanel.orderFrontRegardless()
         notchPanel = NotchPanel(model: model, settings: settings)

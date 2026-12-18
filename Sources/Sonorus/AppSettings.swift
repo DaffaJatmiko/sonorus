@@ -11,6 +11,7 @@ final class AppSettings {
     var showsNowPlaying: Bool { didSet { defaults.set(showsNowPlaying, forKey: "showsNowPlaying") } }
     /// On by default, because a full menu bar can hide Sonorus's menu bar icon.
     var showsInDock: Bool { didSet { defaults.set(showsInDock, forKey: "showsInDock") } }
+    var card: CardOptions { didSet { defaults.set(try? JSONEncoder().encode(card), forKey: "nowPlayingCard") } }
     var style: LyricStyle { didSet { defaults.set(try? JSONEncoder().encode(style), forKey: "lyricStyle") } }
 
     @ObservationIgnored private let defaults: UserDefaults
@@ -24,6 +25,8 @@ final class AppSettings {
         showsTranslation = flag("showsTranslation")
         showsInDock = flag("showsInDock")
         showsNowPlaying = flag("showsNowPlaying")
+        card = defaults.data(forKey: "nowPlayingCard")
+            .flatMap { try? JSONDecoder().decode(CardOptions.self, from: $0) } ?? CardOptions()
         style = defaults.data(forKey: "lyricStyle")
             .flatMap { try? JSONDecoder().decode(LyricStyle.self, from: $0) } ?? LyricStyle()
     }
