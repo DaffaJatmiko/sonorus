@@ -54,7 +54,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         panel.orderFrontRegardless()
         notchPanel = NotchPanel(model: model, settings: settings)
         model.start()
+        if settings.showsInDock { NSApp.setActivationPolicy(.regular) }
     }
+
+    /// What right-clicking the Dock icon shows. macOS adds Quit on its own.
+    func applicationDockMenu(_ sender: NSApplication) -> NSMenu? {
+        let menu = NSMenu()
+        menu.addItem(withTitle: model.isMovingFloatingLine ? "Done Moving" : "Move Lyrics", action: #selector(toggleMoving), keyEquivalent: "")
+        menu.addItem(withTitle: "Settings…", action: #selector(showSettings), keyEquivalent: "")
+        return menu
+    }
+
+    @objc private func toggleMoving() { model.isMovingFloatingLine.toggle() }
+    @objc private func showSettings() { settingsWindow.show() }
 
     /// The menu bar icon can be hidden when the menu bar is full, so opening Sonorus again (from
     /// Spotlight, Launchpad or Finder) shows the settings window instead.

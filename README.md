@@ -13,7 +13,7 @@ open build/Sonorus.app
 
 To install it in Applications instead, so Spotlight and Launchpad find it, run `Scripts/install.sh`.
 
-If the menu bar is too full to show Sonorus, open Sonorus again from Spotlight or Applications. That brings up its settings window, which has everything the menu has.
+If the menu bar is too full to show Sonorus, click its Dock icon, or open it again from Spotlight or Applications. That brings up its settings window, which has everything the menu has. Settings can also hide the Dock icon and open Sonorus at login.
 
 The first time, macOS asks whether Sonorus may control Spotify, and the same for Music. It only uses this to read the current song and position.
 
@@ -30,6 +30,7 @@ Run the tests with `Scripts/test.sh`.
 | To change | Look in |
 | --- | --- |
 | What can be styled, and the starting look | `Sources/Sonorus/LyricStyle.swift` |
+| The app icon (then run `Scripts/make-icon.sh`) | `Scripts/make-icon.swift` |
 | The settings window | `Sources/Sonorus/SettingsView.swift`, `AppSettings.swift` |
 | The floating line | `Sources/Sonorus/LyricPill.swift`, `FloatingLyricView.swift`, `FloatingPanel.swift` |
 | The notch | `Sources/Sonorus/NotchPanel.swift` |

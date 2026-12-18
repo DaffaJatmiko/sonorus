@@ -8,6 +8,8 @@ final class AppSettings {
     var showsMenuBarLine: Bool { didSet { defaults.set(showsMenuBarLine, forKey: "showsMenuBarLine") } }
     var showsNotchLine: Bool { didSet { defaults.set(showsNotchLine, forKey: "showsNotchLine") } }
     var showsTranslation: Bool { didSet { defaults.set(showsTranslation, forKey: "showsTranslation") } }
+    /// On by default, because a full menu bar can hide Sonorus's menu bar icon.
+    var showsInDock: Bool { didSet { defaults.set(showsInDock, forKey: "showsInDock") } }
     var style: LyricStyle { didSet { defaults.set(try? JSONEncoder().encode(style), forKey: "lyricStyle") } }
 
     @ObservationIgnored private let defaults: UserDefaults
@@ -19,6 +21,7 @@ final class AppSettings {
         showsMenuBarLine = flag("showsMenuBarLine")
         showsNotchLine = flag("showsNotchLine")
         showsTranslation = flag("showsTranslation")
+        showsInDock = flag("showsInDock")
         style = defaults.data(forKey: "lyricStyle")
             .flatMap { try? JSONDecoder().decode(LyricStyle.self, from: $0) } ?? LyricStyle()
     }

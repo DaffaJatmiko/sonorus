@@ -1,4 +1,5 @@
 import AppKit
+import ServiceManagement
 import SwiftUI
 import Translation
 import _Translation_SwiftUI // Normally implied, but Scripts/test.sh has to turn that off.
@@ -7,6 +8,8 @@ struct SettingsView: View {
     let model: AppModel
     @Bindable var settings: AppSettings
     @State private var download: TranslationSession.Configuration?
+    @State private var opensAtLogin = SMAppService.mainApp.status == .enabled
+    @State private var loginProblem: String?
     private let families = NSFontManager.shared.availableFontFamilies
 
     var body: some View {
@@ -57,17 +60,26 @@ struct SettingsView: View {
                 Button("Reset Look") { settings.style = LyricStyle() }
                     .disabled(settings.style == LyricStyle())
             }
-            Section {
+            Section("App") {
+                Toggle(isOn: $settings.showsInDock) {
+                    Text("Show in the Dock")
+                    Text("Click the Dock icon to come back here, even when the menu bar is full.")
+                }
+                .onChange(of: settings.showsInDock) { _, shows in showInDock(shows) }
+                Toggle("Open at login", isOn: openAtLogin)
+                if let loginProblem {
+                    Text(loginProblem).foregroundStyle(.red)
+                }
                 LabeledContent {
                     Button("Quit Sonorus") { NSApp.terminate(nil) }
                 } label: {
-                    Text("Can't see Sonorus in the menu bar?")
-                    Text("Open Sonorus again from Spotlight or Applications to come back here.")
+                    Text("Can't see Sonorus?")
+                    Text("Open it again from Spotlight or Applications to come back here.")
                 }
             }
         }
         .formStyle(.grouped)
-        .frame(width: 460, height: 820)
+        .frame(width: 460, height: 900)
         .translationTask(download) { session in
             // SwiftUI hands over the session and only this closure uses it.
             nonisolated(unsafe) let session = session
@@ -91,6 +103,27 @@ struct SettingsView: View {
         } else if model.translation == .unavailable {
             Text("Your Mac can't translate this song").foregroundStyle(.secondary)
         }
+    }
+
+    private var openAtLogin: Binding<Bool> {
+        Binding(
+            get: { opensAtLogin },
+            set: { opens in
+                do {
+                    if opens { try SMAppService.mainApp.register() } else { try SMAppService.mainApp.unregister() }
+                    loginProblem = nil
+                } catch {
+                    loginProblem = "Couldn't change this: \(error.localizedDescription)"
+                }
+                opensAtLogin = SMAppService.mainApp.status == .enabled
+            }
+        )
+    }
+
+    private func showInDock(_ shows: Bool) {
+        NSApp.setActivationPolicy(shows ? .regular : .accessory)
+        // Leaving the Dock hides the app's windows, so bring this one back.
+        DispatchQueue.main.async { NSApp.activate() }
     }
 
     /// Half light and half dark, because lyrics have to be readable on both.
