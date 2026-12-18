@@ -12,7 +12,7 @@ struct MenuContent: View {
         Divider()
         Toggle("Floating Lyrics", isOn: $settings.showsFloatingLine)
         Toggle("Now-Playing Card", isOn: $settings.showsNowPlaying)
-        Button(model.isMovingFloatingLine ? "Done Moving" : "Move Lyrics and Card") {
+        Button(model.isMovingFloatingLine ? "Done Moving" : "Move Lyrics") {
             model.isMovingFloatingLine.toggle()
         }
         Toggle("Menu Bar Lyrics", isOn: $settings.showsMenuBarLine)

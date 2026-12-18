@@ -1,41 +1,38 @@
 import AppKit
+import SonorusCore
 import SwiftUI
 
-/// The window around the now-playing card. It is exactly as big as the card, because the card's
-/// buttons make it clickable and anything bigger would block clicks beside it.
+/// The window around the now-playing card. It handles the mouse like an ordinary window: drag the card
+/// to move it, drag an edge or corner to resize it. It never takes the keyboard from the app you're in.
 ///
-/// While "Move" is on, dragging moves it and dragging its bottom-right corner resizes it. Its top-left
-/// corner stays put when the card grows or shrinks.
+/// The window is exactly as big as the card, so clicks beside the card still reach whatever is behind.
+/// Its top-left corner stays put when the card grows or shrinks by itself.
 final class CardPanel: OverlayPanel {
     private static let positionKey = "nowPlayingTopLeft"
     private static let margin: CGFloat = 14
-    private static let resizeCorner: CGFloat = 28
 
     private let settings: AppSettings
     private var topLeft = NSPoint.zero
     private var cardSize = CGSize.zero
-    private var drag: Drag?
-
-    private enum Drag {
-        case move(mouse: NSPoint, topLeft: NSPoint)
-        case resize(mouse: NSPoint, width: Double, height: Double)
-    }
-
-    var canBeMoved = false {
-        didSet {
-            drag = nil
-            updateClicks()
-        }
-    }
+    private var resizing: (edges: ResizeEdges, mouse: NSPoint, frame: NSRect)?
+    private var moving: (mouse: NSPoint, topLeft: NSPoint)?
 
     init(model: AppModel, settings: AppSettings) {
         self.settings = settings
         super.init(size: NSSize(width: 1, height: 1), content: EmptyView())
         hasShadow = true
-        let content = NowPlayingView(model: model, settings: settings) { [weak self] size in self?.fit(size) }
+        let content = NowPlayingView(
+            model: model, settings: settings,
+            onSize: { [weak self] size in self?.fit(size) },
+            onMove: { [weak self] isDone in self?.move(isDone: isDone) }
+        )
         let host = NSHostingView(rootView: content)
         // The card decides its own size, and the window follows it rather than the other way round.
         host.sizingOptions = []
+        // Always on, so the resize pointer shows even though this window never becomes the active one.
+        host.addTrackingArea(NSTrackingArea(
+            rect: .zero, options: [.mouseMoved, .mouseEnteredAndExited, .activeAlways, .inVisibleRect], owner: self
+        ))
         contentView = host
         place()
     }
@@ -54,7 +51,8 @@ final class CardPanel: OverlayPanel {
     private func fit(_ size: CGSize) {
         cardSize = size
         applyFrame()
-        updateClicks()
+        // Clicks go through while the card is hidden.
+        ignoresMouseEvents = size.width < 1
     }
 
     private func applyFrame() {
@@ -63,51 +61,88 @@ final class CardPanel: OverlayPanel {
         invalidateShadow()
     }
 
-    /// Clicks go through while the card is hidden, or has no buttons and isn't being moved.
-    private func updateClicks() {
-        ignoresMouseEvents = cardSize.width < 1 || !(canBeMoved || settings.card.showsButtons)
+    private func saveTopLeft() {
+        UserDefaults.standard.set(NSStringFromPoint(topLeft), forKey: Self.positionKey)
+    }
+
+    // MARK: Moving
+
+    /// Called while the card is dragged by its body. Buttons keep working, because a click that
+    /// doesn't move isn't a drag.
+    private func move(isDone: Bool) {
+        let mouse = NSEvent.mouseLocation
+        if isDone {
+            if moving != nil { saveTopLeft() }
+            moving = nil
+            return
+        }
+        let start = moving ?? (mouse, topLeft)
+        moving = start
+        guard let screen = NSScreen.screens.first(where: { $0.frame.contains(mouse) }) else { return }
+        let area = screen.visibleFrame
+        topLeft = NSPoint(
+            x: min(max(start.topLeft.x + mouse.x - start.mouse.x, area.minX), area.maxX - frame.width),
+            y: min(max(start.topLeft.y + mouse.y - start.mouse.y, area.minY + frame.height), area.maxY)
+        )
+        applyFrame()
+    }
+
+    // MARK: Resizing
+
+    private func edges(at point: NSPoint) -> ResizeEdges {
+        // Without lyrics the card is as tall as what it shows, so only its width changes.
+        ResizeEdges(at: point, in: frame.size, allowsHeight: settings.card.showsLyrics)
+    }
+
+    override func mouseMoved(with event: NSEvent) {
+        guard resizing == nil, moving == nil else { return }
+        Self.cursor(for: edges(at: event.locationInWindow)).set()
+    }
+
+    override func mouseExited(with event: NSEvent) {
+        if resizing == nil { NSCursor.arrow.set() }
     }
 
     override func sendEvent(_ event: NSEvent) {
-        guard canBeMoved else { return super.sendEvent(event) }
-        let mouse = NSEvent.mouseLocation
         switch event.type {
         case .leftMouseDown:
-            let point = event.locationInWindow
-            let isOnCorner = point.x > frame.width - Self.resizeCorner && point.y < Self.resizeCorner
-            drag = isOnCorner
-                ? .resize(mouse: mouse, width: settings.card.width, height: settings.card.height)
-                : .move(mouse: mouse, topLeft: topLeft)
-        case .leftMouseDragged:
-            switch drag {
-            case .move(let start, let startTopLeft):
-                guard let screen = NSScreen.screens.first(where: { $0.frame.contains(mouse) }) else { return }
-                let area = screen.visibleFrame
-                var next = NSPoint(x: startTopLeft.x + mouse.x - start.x, y: startTopLeft.y + mouse.y - start.y)
-                next.x = min(max(next.x, area.minX), area.maxX - frame.width)
-                next.y = min(max(next.y, area.minY + frame.height), area.maxY)
-                topLeft = next
-                applyFrame()
-            case .resize(let start, let width, let height):
-                settings.card.width = (width + mouse.x - start.x).clamped(to: CardOptions.widths)
-                // Dragging down makes it taller. Without lyrics the card is as tall as what it shows.
-                if settings.card.showsLyrics {
-                    settings.card.height = (height + start.y - mouse.y).clamped(to: CardOptions.heights)
-                }
-            case nil:
-                break
-            }
-        case .leftMouseUp:
-            if case .move = drag {
-                UserDefaults.standard.set(NSStringFromPoint(topLeft), forKey: Self.positionKey)
-            }
-            drag = nil
+            let edges = edges(at: event.locationInWindow)
+            guard !edges.isEmpty else { return super.sendEvent(event) }
+            resizing = (edges, NSEvent.mouseLocation, frame)
+        case .leftMouseDragged where resizing != nil:
+            guard let (edges, start, startFrame) = resizing else { return }
+            let mouse = NSEvent.mouseLocation
+            let next = edges.resize(
+                startFrame, by: CGVector(dx: mouse.x - start.x, dy: mouse.y - start.y),
+                widths: CardOptions.widths.lowerBound...CardOptions.widths.upperBound,
+                heights: CardOptions.heights.lowerBound...CardOptions.heights.upperBound
+            )
+            topLeft = NSPoint(x: next.minX, y: next.maxY)
+            settings.card.width = next.width
+            if edges.contains(.top) || edges.contains(.bottom) { settings.card.height = next.height }
+            // The card redraws at its new size and the window follows it in `fit`.
+        case .leftMouseUp where resizing != nil:
+            resizing = nil
+            saveTopLeft()
+            Self.cursor(for: edges(at: event.locationInWindow)).set()
         default:
             super.sendEvent(event)
         }
     }
-}
 
-private extension Double {
-    func clamped(to range: ClosedRange<Double>) -> Double { min(max(self, range.lowerBound), range.upperBound) }
+    private static func cursor(for edges: ResizeEdges) -> NSCursor {
+        let position: NSCursor.FrameResizePosition
+        switch edges {
+        case [.left, .top]: position = .topLeft
+        case [.right, .top]: position = .topRight
+        case [.left, .bottom]: position = .bottomLeft
+        case [.right, .bottom]: position = .bottomRight
+        case .left: position = .left
+        case .right: position = .right
+        case .top: position = .top
+        case .bottom: position = .bottom
+        default: return .arrow
+        }
+        return .frameResize(position: position, directions: .all)
+    }
 }

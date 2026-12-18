@@ -49,7 +49,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let panel = FloatingPanel.lyrics(content: FloatingLyricView(model: model, settings: settings)
             .onChange(of: model.isMovingFloatingLine) { [weak self] _, isMoving in
                 self?.panel?.canBeMoved = isMoving
-                self?.nowPlayingPanel?.canBeMoved = isMoving
             }
             .onChange(of: settings.showsTranslation) { model.updateTranslation() })
         self.panel = panel
@@ -65,7 +64,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// What right-clicking the Dock icon shows. macOS adds Quit on its own.
     func applicationDockMenu(_ sender: NSApplication) -> NSMenu? {
         let menu = NSMenu()
-        menu.addItem(withTitle: model.isMovingFloatingLine ? "Done Moving" : "Move Lyrics and Card", action: #selector(toggleMoving), keyEquivalent: "")
+        menu.addItem(withTitle: model.isMovingFloatingLine ? "Done Moving" : "Move Lyrics", action: #selector(toggleMoving), keyEquivalent: "")
         menu.addItem(withTitle: "Settings…", action: #selector(showSettings), keyEquivalent: "")
         return menu
     }

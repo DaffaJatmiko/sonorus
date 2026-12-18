@@ -141,9 +141,10 @@ private struct LyricsPage: View {
                 Toggle("Below the notch", isOn: $settings.showsNotchLine)
                 Toggle("In the now-playing card", isOn: $settings.card.showsLyrics)
                 LabeledContent("Position on screen") {
-                    Button(model.isMovingFloatingLine ? "Done Moving" : "Move Lyrics and Card") {
+                    Button(model.isMovingFloatingLine ? "Done Moving" : "Move Lyrics") {
                         model.isMovingFloatingLine.toggle()
                     }
+                    .disabled(!settings.showsFloatingLine && !model.isMovingFloatingLine)
                 }
             }
             Section {
@@ -287,19 +288,13 @@ private struct NowPlayingPage: View {
                 Toggle("Progress", isOn: $settings.card.showsProgress)
                 Toggle(isOn: $settings.card.showsButtons) {
                     Text("Previous, play and next buttons")
-                    Text("With buttons, the card catches clicks instead of letting them through to the window behind.")
+                    Text("Control Spotify or Music from the card.")
                 }
             }
             .disabled(!settings.showsNowPlaying)
             Section("Size and position") {
-                LabeledContent {
-                    Button(model.isMovingFloatingLine ? "Done Moving" : "Move Lyrics and Card") {
-                        model.isMovingFloatingLine.toggle()
-                    }
-                } label: {
-                    Text("Move or resize")
-                    Text("Drag the card to move it. Drag its bottom-right corner to resize it. Bigger cards show more lines.")
-                }
+                Text("Drag the card to move it, and drag its edges or corners to resize it, like any window. Taller cards show more lines.")
+                    .foregroundStyle(.secondary)
                 LabeledContent {
                     Button("Reset Size") {
                         settings.card.width = CardOptions().width

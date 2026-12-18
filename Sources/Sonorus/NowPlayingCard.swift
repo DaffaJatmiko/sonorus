@@ -216,6 +216,8 @@ struct NowPlayingView: View {
     let model: AppModel
     let settings: AppSettings
     let onSize: (CGSize) -> Void
+    /// Called as the card is dragged, then once more with true when it is let go.
+    let onMove: (Bool) -> Void
 
     private static let placeholder = Track(id: "", title: "Now playing", artist: "Drag me anywhere", album: "", duration: 0)
 
@@ -250,14 +252,14 @@ struct NowPlayingView: View {
                     if model.isMovingFloatingLine {
                         RoundedRectangle(cornerRadius: NowPlayingCard.corner)
                             .strokeBorder(.white.opacity(0.9), style: StrokeStyle(lineWidth: 2, dash: [7, 5]))
-                        // Where to drag to change the size.
-                        Image(systemName: "arrow.down.right")
-                            .font(.system(size: 11, weight: .bold))
-                            .foregroundStyle(.white)
-                            .padding(7)
-                            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
                     }
                 }
+                .contentShape(.rect(cornerRadius: NowPlayingCard.corner))
+                .gesture(
+                    DragGesture(minimumDistance: 3)
+                        .onChanged { _ in onMove(false) }
+                        .onEnded { _ in onMove(true) }
+                )
                 .transition(.opacity)
             }
         }

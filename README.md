@@ -59,6 +59,6 @@ Translation uses the translator built into macOS. Each language has to be downlo
 - [x] Ready-made styles, and text opacity next to background opacity
 - [x] Settings window with a sidebar and a live preview
 - [x] Now-playing card: cover, song, artist, album and progress
-- [x] Lyrics in the card like Spotify's, previous/play/next buttons, a switch for each part, resizable by dragging its corner
+- [x] Lyrics in the card like Spotify's, previous/play/next buttons, a switch for each part, moved and resized by dragging like a window
 
 Parts are adapted from Lyric Fever. See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
