@@ -17,24 +17,29 @@ struct NowPlayingCard: View {
     static let corner: CGFloat = 22
 
     private var text: Color { style.textColor.color.opacity(style.textOpacity) }
+    private var layout: CardLayout {
+        CardLayout(width: options.width, height: options.height, showsLyrics: options.showsLyrics)
+    }
     private var hasHeader: Bool {
         options.showsCover || options.showsTitle || options.showsArtist || options.showsAlbum
+            || (layout == .compact && options.showsButtons)
     }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            if hasHeader { header }
+            if layout != .lyricsOnly, hasHeader { header }
             if options.showsLyrics {
-                CardLyrics(content: lyrics, style: style)
+                CardLyrics(content: lyrics, style: style, size: CardLayout.lyricSize(forWidth: options.width))
                     .frame(maxHeight: .infinity)
             }
-            if options.showsProgress, let playback, track.duration > 0 {
+            if layout != .lyricsOnly, options.showsProgress, let playback, track.duration > 0 {
                 ProgressRow(playback: playback, duration: track.duration)
             }
-            if options.showsButtons { buttons }
+            if layout == .full, options.showsButtons { buttons(small: false) }
         }
         .foregroundStyle(text)
-        .padding(14)
+        .padding(layout == .lyricsOnly ? 12 : 14)
+        .animation(.smooth(duration: 0.3), value: layout)
         .frame(width: options.width, alignment: .leading)
         .frame(height: options.showsLyrics ? options.height : nil)
         .background(style.backgroundColor.color.opacity(style.backgroundOpacity), in: .rect(cornerRadius: Self.corner))
@@ -43,29 +48,30 @@ struct NowPlayingCard: View {
     }
 
     private var header: some View {
-        HStack(spacing: 12) {
-            if options.showsCover { cover }
+        let isCompact = layout == .compact
+        return HStack(spacing: isCompact ? 10 : 12) {
+            if options.showsCover { cover(side: isCompact ? 38 : 54) }
             VStack(alignment: .leading, spacing: 2) {
                 if options.showsTitle {
                     HStack(spacing: 5) {
-                        Text(track.title).font(.system(size: 14, weight: .semibold))
+                        Text(track.title).font(.system(size: isCompact ? 13 : 14, weight: .semibold))
                         if playback?.isPlaying == false {
                             Image(systemName: "pause.fill").font(.system(size: 9)).opacity(0.7)
                         }
                     }
                 }
                 if options.showsArtist { Text(track.artist).font(.system(size: 12)).opacity(0.78) }
-                if options.showsAlbum, !track.album.isEmpty {
+                if options.showsAlbum, !isCompact, !track.album.isEmpty {
                     Text(track.album).font(.system(size: 12)).opacity(0.55)
                 }
             }
             .lineLimit(1)
             Spacer(minLength: 0)
+            if isCompact, options.showsButtons { buttons(small: true) }
         }
-        .accessibilityElement(children: .combine)
     }
 
-    private var cover: some View {
+    private func cover(side: CGFloat) -> some View {
         Group {
             if let artwork, let image = NSImage(data: artwork) {
                 Image(nsImage: image).resizable().aspectRatio(contentMode: .fill)
@@ -76,29 +82,30 @@ struct NowPlayingCard: View {
                 }
             }
         }
-        .frame(width: 54, height: 54)
-        .clipShape(.rect(cornerRadius: 10))
+        .frame(width: side, height: side)
+        .clipShape(.rect(cornerRadius: side * 0.19))
         .shadow(color: .black.opacity(0.25), radius: 4, y: 2)
         .accessibilityHidden(true)
     }
 
-    private var buttons: some View {
-        HStack(spacing: 34) {
-            button(.previous, symbol: "backward.fill", size: 15, label: "Previous")
-            button(.playPause, symbol: playback?.isPlaying == true ? "pause.fill" : "play.fill", size: 21,
-                   label: playback?.isPlaying == true ? "Pause" : "Play")
-            button(.next, symbol: "forward.fill", size: 15, label: "Next")
+    /// A row of its own under everything, or small beside the song name in the compact layout.
+    private func buttons(small: Bool) -> some View {
+        HStack(spacing: small ? 2 : 34) {
+            button(.previous, symbol: "backward.fill", size: small ? 11 : 15, label: "Previous", small: small)
+            button(.playPause, symbol: playback?.isPlaying == true ? "pause.fill" : "play.fill", size: small ? 15 : 21,
+                   label: playback?.isPlaying == true ? "Pause" : "Play", small: small)
+            button(.next, symbol: "forward.fill", size: small ? 11 : 15, label: "Next", small: small)
         }
-        .frame(maxWidth: .infinity)
+        .frame(maxWidth: small ? nil : .infinity)
     }
 
-    private func button(_ command: PlayerCommand, symbol: String, size: CGFloat, label: String) -> some View {
+    private func button(_ command: PlayerCommand, symbol: String, size: CGFloat, label: String, small: Bool) -> some View {
         Button {
             control?(command)
         } label: {
             Image(systemName: symbol)
                 .font(.system(size: size))
-                .frame(width: 34, height: 28)
+                .frame(width: small ? 24 : 34, height: 28)
                 .contentShape(.rect)
         }
         .buttonStyle(.plain)
@@ -116,6 +123,8 @@ struct CardLyrics: View {
 
     let content: Content
     let style: LyricStyle
+    /// The text size of each line, which grows with the card.
+    var size: CGFloat = 17
 
     var body: some View {
         switch content {
@@ -129,7 +138,7 @@ struct CardLyrics: View {
         case .lines(let lines, let current, let translation):
             ScrollViewReader { scroller in
                 ScrollView(.vertical) {
-                    VStack(alignment: .leading, spacing: 12) {
+                    VStack(alignment: .leading, spacing: size * 0.7) {
                         ForEach(lines.indices, id: \.self) { index in
                             line(lines[index], index: index, current: current,
                                  translation: index == current ? translation : nil)
@@ -160,12 +169,12 @@ struct CardLyrics: View {
     private func line(_ text: String, index: Int, current: Int?, translation: String?) -> some View {
         let isCurrent = index == current
         let isPast = current.map { index < $0 } ?? false
-        return VStack(alignment: .leading, spacing: 3) {
+        return VStack(alignment: .leading, spacing: size * 0.18) {
             Text(text.isEmpty ? "♪" : text)
-                .font(style.font(size: 17))
+                .font(style.font(size: size))
             if let translation {
                 Text(translation)
-                    .font(style.font(size: 13))
+                    .font(style.font(size: size * 0.76))
                     .opacity(0.8)
             }
         }

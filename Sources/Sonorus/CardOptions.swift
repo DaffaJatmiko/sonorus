@@ -13,8 +13,9 @@ struct CardOptions: Equatable {
     /// Only used while the card shows lyrics. Without them it is as tall as what it shows.
     var height = 340.0
 
-    static let widths = 240.0...640.0
-    static let heights = 180.0...900.0
+    /// Small enough for a single line of lyrics, large enough to read from across the room.
+    static let widths = 200.0...720.0
+    static let heights = 90.0...900.0
 
     var showsAnything: Bool {
         showsLyrics || showsCover || showsTitle || showsArtist || showsAlbum || showsProgress || showsButtons

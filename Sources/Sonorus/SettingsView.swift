@@ -293,7 +293,7 @@ private struct NowPlayingPage: View {
             }
             .disabled(!settings.showsNowPlaying)
             Section("Size and position") {
-                Text("Drag the card to move it, and drag its edges or corners to resize it, like any window. Taller cards show more lines.")
+                Text("Drag the card to move it, and drag its edges or corners to resize it, like any window. Lyrics grow with the width. Shorter cards make room for the lyrics: below about 290 points the top row shrinks and the buttons move up into it, and below 170 only the lyrics show.")
                     .foregroundStyle(.secondary)
                 LabeledContent {
                     Button("Reset Size") {
