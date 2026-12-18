@@ -51,13 +51,15 @@ struct NotchLyricView: View {
     /// The panel has to fit between the menu bar and the top of the windows, so its size is fixed.
     private static let fontSize = 15.0
 
-    /// The panel is always black like the notch, so a dark text colour would disappear.
+    /// The panel is always black like the notch, so dark or faint text would disappear.
     private var style: LyricStyle {
         var style = settings.style
         let color = style.textColor
         if 0.2126 * color.red + 0.7152 * color.green + 0.0722 * color.blue < 0.35 {
             style.textColor = LyricStyle.RGB(red: 1, green: 1, blue: 1)
         }
+        style.textOpacity = max(style.textOpacity, 0.7)
+        if style.textEffect == .shadow { style.textEffect = .none }
         return style
     }
 

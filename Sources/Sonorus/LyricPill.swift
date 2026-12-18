@@ -22,10 +22,24 @@ struct LyricText: View {
                     .transition(.opacity)
             }
         }
-        .foregroundStyle(style.textColor.color)
+        .foregroundStyle(style.textColor.color.opacity(style.textOpacity))
+        .modifier(TextEffectModifier(style: style, size: size))
         .multilineTextAlignment(.center)
         .minimumScaleFactor(0.6)
         .fixedSize(horizontal: false, vertical: true)
+    }
+}
+
+private struct TextEffectModifier: ViewModifier {
+    let style: LyricStyle
+    let size: Double
+
+    func body(content: Content) -> some View {
+        switch style.textEffect {
+        case .none: content
+        case .shadow: content.shadow(color: .black.opacity(0.75), radius: 3, y: 1)
+        case .glow: content.shadow(color: style.textColor.color.opacity(0.85), radius: size * 0.3)
+        }
     }
 }
 

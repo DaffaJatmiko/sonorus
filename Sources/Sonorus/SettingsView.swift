@@ -24,6 +24,10 @@ struct SettingsView: View {
                     .background(preview)
                     .listRowInsets(EdgeInsets())
             }
+            Section("Style") {
+                StylePicker(style: $settings.style)
+                    .frame(maxWidth: .infinity)
+            }
             Section("Translation") {
                 Toggle("Indonesian below each line", isOn: $settings.showsTranslation)
                 if settings.showsTranslation { translationStatus }
@@ -38,6 +42,9 @@ struct SettingsView: View {
                     Text("Size: \(Int(settings.style.fontSize))")
                 }
                 ColorPicker("Colour", selection: color(\.textColor), supportsOpacity: false)
+                Slider(value: $settings.style.textOpacity, in: LyricStyle.textOpacities) {
+                    Text("Opacity: \(Int((settings.style.textOpacity * 100).rounded()))%")
+                }
             }
             Section("Background") {
                 ColorPicker("Colour", selection: color(\.backgroundColor), supportsOpacity: false)
@@ -79,7 +86,7 @@ struct SettingsView: View {
             }
         }
         .formStyle(.grouped)
-        .frame(width: 460, height: 900)
+        .frame(width: 460, height: 1000)
         .translationTask(download) { session in
             // SwiftUI hands over the session and only this closure uses it.
             nonisolated(unsafe) let session = session
