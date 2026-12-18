@@ -215,6 +215,7 @@ private struct ProgressRow: View {
 struct NowPlayingView: View {
     let model: AppModel
     let settings: AppSettings
+    let pointer: CardPointer
     let onSize: (CGSize) -> Void
     /// Called as the card is dragged, then once more with true when it is let go.
     let onMove: (Bool) -> Void
@@ -253,6 +254,13 @@ struct NowPlayingView: View {
                         RoundedRectangle(cornerRadius: NowPlayingCard.corner)
                             .strokeBorder(.white.opacity(0.9), style: StrokeStyle(lineWidth: 2, dash: [7, 5]))
                     }
+                    if pointer.isInside {
+                        ResizeGrip()
+                            .foregroundStyle(settings.style.textColor.color.opacity(0.55))
+                            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
+                            .padding(7)
+                            .transition(.opacity)
+                    }
                 }
                 .contentShape(.rect(cornerRadius: NowPlayingCard.corner))
                 .gesture(
@@ -272,5 +280,23 @@ struct NowPlayingView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .animation(LyricStyle.lineChange, value: track)
         .animation(LyricStyle.lineChange, value: model.artwork)
+        .animation(.easeOut(duration: 0.2), value: pointer.isInside)
+    }
+}
+
+/// Two short diagonal lines in the corner, the usual sign that something can be resized from there.
+private struct ResizeGrip: View {
+    var body: some View {
+        Canvas { context, size in
+            var lines = Path()
+            for inset in [0.0, 5.0] {
+                lines.move(to: CGPoint(x: size.width, y: inset))
+                lines.addLine(to: CGPoint(x: inset, y: size.height))
+            }
+            context.stroke(lines, with: .foreground, style: StrokeStyle(lineWidth: 1.5, lineCap: .round))
+        }
+        .frame(width: 10, height: 10)
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
     }
 }

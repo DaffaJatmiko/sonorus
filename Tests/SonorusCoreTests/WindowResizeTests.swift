@@ -13,6 +13,9 @@ import Testing
         #expect(ResizeEdges(at: CGPoint(x: 296, y: 2), in: size) == [.right, .bottom])
         // Corners reach further along the edge than the edge is thick.
         #expect(ResizeEdges(at: CGPoint(x: 290, y: 2), in: size) == [.right, .bottom])
+        // Anywhere in the corner's square, not only along its edges.
+        #expect(ResizeEdges(at: CGPoint(x: 290, y: 10), in: size) == [.right, .bottom])
+        #expect(ResizeEdges(at: CGPoint(x: 20, y: 100), in: size) == [])
     }
 
     @Test func ignoresTopAndBottomWhenHeightIsFixed() {

@@ -16,6 +16,7 @@ final class CardPanel: OverlayPanel {
     static let border: CGFloat = 6
 
     private let settings: AppSettings
+    private let pointer = CardPointer()
     private var topLeft = NSPoint.zero
     private var cardSize = CGSize.zero
     private var resizing: (edges: ResizeEdges, mouse: NSPoint, frame: NSRect)?
@@ -26,7 +27,7 @@ final class CardPanel: OverlayPanel {
         super.init(size: NSSize(width: 1, height: 1), content: EmptyView())
         hasShadow = true
         let content = NowPlayingView(
-            model: model, settings: settings,
+            model: model, settings: settings, pointer: pointer,
             onSize: { [weak self] size in self?.fit(size) },
             onMove: { [weak self] isDone in self?.move(isDone: isDone) }
         )
@@ -39,6 +40,21 @@ final class CardPanel: OverlayPanel {
         ))
         contentView = host
         place()
+        Self.allowCursorChangesInBackground()
+    }
+
+    /// macOS only lets the app in front change the pointer, and Sonorus is never in front. This is the
+    /// setting other menu bar utilities use to show resize pointers anyway. It isn't public, so it is
+    /// looked up while running and simply skipped if a future macOS no longer has it.
+    private static func allowCursorChangesInBackground() {
+        typealias DefaultConnection = @convention(c) () -> Int32
+        typealias SetProperty = @convention(c) (Int32, Int32, CFString, CFTypeRef) -> Int32
+        let everything = UnsafeMutableRawPointer(bitPattern: -2) // RTLD_DEFAULT
+        guard let connection = dlsym(everything, "_CGSDefaultConnection"),
+              let setProperty = dlsym(everything, "CGSSetConnectionProperty")
+        else { return }
+        let id = unsafeBitCast(connection, to: DefaultConnection.self)()
+        _ = unsafeBitCast(setProperty, to: SetProperty.self)(id, id, "SetsCursorInBackground" as CFString, kCFBooleanTrue)
     }
 
     override func place() {
@@ -95,7 +111,13 @@ final class CardPanel: OverlayPanel {
 
     private func edges(at point: NSPoint) -> ResizeEdges {
         // Without lyrics the card is as tall as what it shows, so only its width changes.
-        ResizeEdges(at: point, in: frame.size, edge: Self.border + 5, corner: 24, allowsHeight: settings.card.showsLyrics)
+        // Edges reach a little into the card, short of what it shows, which starts 14 points in.
+        ResizeEdges(at: point, in: frame.size, edge: Self.border + 12, corner: Self.border + 34,
+                    allowsHeight: settings.card.showsLyrics)
+    }
+
+    override func mouseEntered(with event: NSEvent) {
+        pointer.isInside = true
     }
 
     override func mouseMoved(with event: NSEvent) {
@@ -104,6 +126,7 @@ final class CardPanel: OverlayPanel {
     }
 
     override func mouseExited(with event: NSEvent) {
+        pointer.isInside = false
         if resizing == nil { NSCursor.arrow.set() }
     }
 
@@ -130,6 +153,7 @@ final class CardPanel: OverlayPanel {
             // The card redraws at its new size and the window follows it in `fit`.
         case .leftMouseUp where resizing != nil:
             resizing = nil
+            Self.log.info("Resized to \(self.frame.width, privacy: .public) × \(self.frame.height, privacy: .public)")
             saveTopLeft()
             Self.cursor(for: edges(at: event.locationInWindow)).set()
         default:
@@ -152,4 +176,10 @@ final class CardPanel: OverlayPanel {
         }
         return .frameResize(position: position, directions: .all)
     }
+}
+
+/// Whether the pointer is over the card, so it can show where to grab it.
+@MainActor @Observable
+final class CardPointer {
+    var isInside = false
 }

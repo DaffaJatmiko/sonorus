@@ -11,18 +11,18 @@ public struct ResizeEdges: OptionSet, Sendable {
     public static let bottom = ResizeEdges(rawValue: 8)
 
     /// The edges under `point` in a window of `size`, with y going up as on the Mac's screen.
-    /// Corners are easier to hit than the edges, as in ordinary windows.
+    /// Each corner is a square `corner` wide, easier to hit than the edges, as in ordinary windows.
     public init(at point: CGPoint, in size: CGSize, edge: CGFloat = 6, corner: CGFloat = 14, allowsHeight: Bool = true) {
         let nearLeft = point.x < edge, nearRight = point.x > size.width - edge
         let nearBottom = point.y < edge, nearTop = point.y > size.height - edge
         let inLeftCorner = point.x < corner, inRightCorner = point.x > size.width - corner
         let inBottomCorner = point.y < corner, inTopCorner = point.y > size.height - corner
         var edges: ResizeEdges = []
-        if nearLeft || (inLeftCorner && (nearTop || nearBottom)) { edges.insert(.left) }
-        if nearRight || (inRightCorner && (nearTop || nearBottom)) { edges.insert(.right) }
+        if nearLeft || (inLeftCorner && (inTopCorner || inBottomCorner)) { edges.insert(.left) }
+        if nearRight || (inRightCorner && (inTopCorner || inBottomCorner)) { edges.insert(.right) }
         if allowsHeight {
-            if nearBottom || (inBottomCorner && (nearLeft || nearRight)) { edges.insert(.bottom) }
-            if nearTop || (inTopCorner && (nearLeft || nearRight)) { edges.insert(.top) }
+            if nearBottom || (inBottomCorner && (inLeftCorner || inRightCorner)) { edges.insert(.bottom) }
+            if nearTop || (inTopCorner && (inLeftCorner || inRightCorner)) { edges.insert(.top) }
         }
         self = edges
     }
