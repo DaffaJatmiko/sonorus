@@ -4,89 +4,77 @@ import SwiftUI
 import Translation
 import _Translation_SwiftUI // Normally implied, but Scripts/test.sh has to turn that off.
 
+enum SettingsPage: String, CaseIterable, Identifiable {
+    case lyrics, translation, general
+
+    var id: Self { self }
+
+    var title: String {
+        switch self {
+        case .lyrics: "Lyrics"
+        case .translation: "Translation"
+        case .general: "General"
+        }
+    }
+
+    var symbol: String {
+        switch self {
+        case .lyrics: "music.note"
+        case .translation: "character.bubble"
+        case .general: "gearshape"
+        }
+    }
+
+    var tint: Color {
+        switch self {
+        case .lyrics: .purple
+        case .translation: .green
+        case .general: .gray
+        }
+    }
+}
+
+/// Which settings page is showing, so the menu can open a particular one.
+@MainActor @Observable
+final class SettingsNavigation {
+    var page: SettingsPage? = .lyrics
+}
+
 struct SettingsView: View {
     let model: AppModel
     @Bindable var settings: AppSettings
+    @Bindable var navigation: SettingsNavigation
+    /// Kept here rather than on the Translation page, so a download carries on if the page changes.
     @State private var download: TranslationSession.Configuration?
-    @State private var opensAtLogin = SMAppService.mainApp.status == .enabled
-    @State private var loginProblem: String?
-    private let families = NSFontManager.shared.availableFontFamilies
 
     var body: some View {
-        Form {
-            Section {
-                LyricPill(
-                    text: "This is how lyrics look",
-                    translation: settings.showsTranslation ? "Beginilah tampilan liriknya" : nil,
-                    style: settings.style
-                )
-                    .frame(maxWidth: .infinity, minHeight: 140)
-                    .background(preview)
-                    .listRowInsets(EdgeInsets())
-            }
-            Section("Style") {
-                StylePicker(style: $settings.style)
-                    .frame(maxWidth: .infinity)
-            }
-            Section("Translation") {
-                Toggle("Indonesian below each line", isOn: $settings.showsTranslation)
-                if settings.showsTranslation { translationStatus }
-            }
-            Section("Text") {
-                Picker("Font", selection: $settings.style.fontFamily) {
-                    Text("System").tag(String?.none)
-                    Divider()
-                    ForEach(families, id: \.self) { Text($0).tag(String?.some($0)) }
+        NavigationSplitView {
+            List(SettingsPage.allCases, selection: $navigation.page) { page in
+                Label {
+                    Text(page.title)
+                } icon: {
+                    Image(systemName: page.symbol)
+                        .font(.system(size: 11, weight: .semibold))
+                        .foregroundStyle(.white)
+                        .frame(width: 20, height: 20)
+                        .background(page.tint.gradient, in: .rect(cornerRadius: 5))
                 }
-                Slider(value: $settings.style.fontSize, in: LyricStyle.fontSizes, step: 1) {
-                    Text("Size: \(Int(settings.style.fontSize))")
-                }
-                ColorPicker("Colour", selection: color(\.textColor), supportsOpacity: false)
-                Slider(value: $settings.style.textOpacity, in: LyricStyle.textOpacities) {
-                    Text("Opacity: \(Int((settings.style.textOpacity * 100).rounded()))%")
+                .padding(.vertical, 2)
+            }
+            .navigationSplitViewColumnWidth(180)
+            .toolbar(removing: .sidebarToggle)
+        } detail: {
+            Group {
+                switch navigation.page ?? .lyrics {
+                case .lyrics: LyricsPage(model: model, settings: settings)
+                case .translation: TranslationPage(model: model, settings: settings, download: startDownload)
+                case .general: GeneralPage(settings: settings)
                 }
             }
-            Section("Background") {
-                ColorPicker("Colour", selection: color(\.backgroundColor), supportsOpacity: false)
-                Slider(value: $settings.style.backgroundOpacity, in: 0...1) {
-                    Text("Opacity: \(Int((settings.style.backgroundOpacity * 100).rounded()))%")
-                }
-            }
-            Section("Show lyrics") {
-                Toggle("Floating above windows", isOn: $settings.showsFloatingLine)
-                LabeledContent("Position") {
-                    Button(model.isMovingFloatingLine ? "Done Moving" : "Move Lyrics") {
-                        model.isMovingFloatingLine.toggle()
-                    }
-                    .disabled(!settings.showsFloatingLine && !model.isMovingFloatingLine)
-                }
-                Toggle("In the menu bar", isOn: $settings.showsMenuBarLine)
-                Toggle("Below the notch", isOn: $settings.showsNotchLine)
-            }
-            Section {
-                Button("Reset Look") { settings.style = LyricStyle() }
-                    .disabled(settings.style == LyricStyle())
-            }
-            Section("App") {
-                Toggle(isOn: $settings.showsInDock) {
-                    Text("Show in the Dock")
-                    Text("Click the Dock icon to come back here, even when the menu bar is full.")
-                }
-                .onChange(of: settings.showsInDock) { _, shows in showInDock(shows) }
-                Toggle("Open at login", isOn: openAtLogin)
-                if let loginProblem {
-                    Text(loginProblem).foregroundStyle(.red)
-                }
-                LabeledContent {
-                    Button("Quit Sonorus") { NSApp.terminate(nil) }
-                } label: {
-                    Text("Can't see Sonorus?")
-                    Text("Open it again from Spotlight or Applications to come back here.")
-                }
-            }
+            .formStyle(.grouped)
+            .navigationTitle((navigation.page ?? .lyrics).title)
         }
-        .formStyle(.grouped)
-        .frame(width: 460, height: 1000)
+        .frame(width: 720, height: 640)
         .translationTask(download) { session in
             // SwiftUI hands over the session and only this closure uses it.
             nonisolated(unsafe) let session = session
@@ -98,7 +86,173 @@ struct SettingsView: View {
         }
     }
 
-    @ViewBuilder private var translationStatus: some View {
+    private func startDownload(_ language: Locale.Language) {
+        if download?.source == language {
+            download?.invalidate()
+        } else {
+            download = TranslationSession.Configuration(source: language, target: AppleTranslator.target)
+        }
+    }
+}
+
+// MARK: - Lyrics
+
+private struct LyricsPage: View {
+    let model: AppModel
+    @Bindable var settings: AppSettings
+    private let families = NSFontManager.shared.availableFontFamilies
+
+    var body: some View {
+        Form {
+            Section {
+                LyricPreview(style: settings.style, showsTranslation: settings.showsTranslation)
+                    .listRowInsets(EdgeInsets())
+            }
+            Section("Style") {
+                StylePicker(style: $settings.style)
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 4)
+            }
+            Section("Text") {
+                Picker("Font", selection: $settings.style.fontFamily) {
+                    Text("System").tag(String?.none)
+                    Divider()
+                    ForEach(families, id: \.self) { Text($0).tag(String?.some($0)) }
+                }
+                SliderRow(title: "Size", value: $settings.style.fontSize, range: LyricStyle.fontSizes, step: 1) {
+                    "\(Int($0)) pt"
+                }
+                ColorPicker("Colour", selection: color(\.textColor), supportsOpacity: false)
+                SliderRow(title: "Opacity", value: $settings.style.textOpacity, range: LyricStyle.textOpacities, format: percent)
+            }
+            Section("Background") {
+                ColorPicker("Colour", selection: color(\.backgroundColor), supportsOpacity: false)
+                SliderRow(title: "Opacity", value: $settings.style.backgroundOpacity, range: 0...1, format: percent)
+            }
+            Section("Show lyrics") {
+                Toggle("Floating above windows", isOn: $settings.showsFloatingLine)
+                Toggle("In the menu bar", isOn: $settings.showsMenuBarLine)
+                Toggle("Below the notch", isOn: $settings.showsNotchLine)
+                LabeledContent("Position on screen") {
+                    Button(model.isMovingFloatingLine ? "Done Moving" : "Move Lyrics") {
+                        model.isMovingFloatingLine.toggle()
+                    }
+                    .disabled(!settings.showsFloatingLine && !model.isMovingFloatingLine)
+                }
+            }
+            Section {
+                HStack {
+                    Spacer()
+                    Button("Reset Look") {
+                        withAnimation(LyricStyle.lineChange) { settings.style = LyricStyle() }
+                    }
+                    .disabled(settings.style == LyricStyle())
+                }
+            }
+        }
+    }
+
+    private func percent(_ value: Double) -> String { "\(Int((value * 100).rounded()))%" }
+
+    private func color(_ part: WritableKeyPath<LyricStyle, LyricStyle.RGB>) -> Binding<Color> {
+        Binding(
+            get: { settings.style[keyPath: part].color },
+            set: { settings.style[keyPath: part] = LyricStyle.RGB($0) }
+        )
+    }
+}
+
+/// The lyric as it will look, over a light and a dark background, because it has to be readable on both.
+private struct LyricPreview: View {
+    let style: LyricStyle
+    let showsTranslation: Bool
+
+    var body: some View {
+        LyricPill(
+            text: "This is how lyrics look",
+            translation: showsTranslation ? "Beginilah tampilan liriknya" : nil,
+            style: style
+        )
+        .padding(.horizontal, 20)
+        .frame(maxWidth: .infinity, minHeight: 150)
+        .background {
+            HStack(spacing: 0) {
+                LinearGradient(colors: [Color(red: 0.96, green: 0.94, blue: 0.9), Color(red: 0.87, green: 0.9, blue: 0.94)],
+                               startPoint: .topLeading, endPoint: .bottomTrailing)
+                LinearGradient(colors: [Color(red: 0.17, green: 0.35, blue: 0.46), Color(red: 0.31, green: 0.26, blue: 0.46)],
+                               startPoint: .topLeading, endPoint: .bottomTrailing)
+            }
+        }
+        .animation(LyricStyle.lineChange, value: style)
+    }
+}
+
+/// A slider with its value written beside it.
+private struct SliderRow: View {
+    let title: String
+    @Binding var value: Double
+    let range: ClosedRange<Double>
+    var step: Double?
+    let format: (Double) -> String
+
+    init(title: String, value: Binding<Double>, range: ClosedRange<Double>, step: Double? = nil,
+         format: @escaping (Double) -> String) {
+        self.title = title
+        _value = value
+        self.range = range
+        self.step = step
+        self.format = format
+    }
+
+    var body: some View {
+        LabeledContent(title) {
+            HStack(spacing: 10) {
+                // Rounded here rather than with the slider's own step, which draws a tick mark for every value.
+                Slider(value: Binding(
+                    get: { value },
+                    set: { value = step.map { step in ($0 / step).rounded() * step } ?? $0 }
+                ), in: range)
+                Text(format(value))
+                    .monospacedDigit()
+                    .foregroundStyle(.secondary)
+                    .frame(width: 44, alignment: .trailing)
+            }
+            .frame(width: 260)
+            .labelsHidden()
+        }
+    }
+}
+
+// MARK: - Translation
+
+private struct TranslationPage: View {
+    let model: AppModel
+    @Bindable var settings: AppSettings
+    let download: (Locale.Language) -> Void
+
+    var body: some View {
+        Form {
+            Section {
+                Toggle(isOn: $settings.showsTranslation) {
+                    Text("Indonesian below each line")
+                    Text("Translated on your Mac. Lyrics never leave it. Indonesian songs aren't translated.")
+                }
+                if settings.showsTranslation { status }
+            }
+            Section {
+                LabeledContent {
+                    Button("Open Translation Languages…") {
+                        NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.Localization-Settings.extension")!)
+                    }
+                } label: {
+                    Text("Downloaded languages")
+                    Text("See or remove them in System Settings, under Language & Region.")
+                }
+            }
+        }
+    }
+
+    @ViewBuilder private var status: some View {
         if case .needsDownload(let language) = model.translation, model.downloadingLanguage == language {
             LabeledContent {
                 ProgressView().controlSize(.small)
@@ -107,17 +261,53 @@ struct SettingsView: View {
                 Text("This takes a few minutes. The lyrics will be translated when it's done.")
             }
         } else if case .needsDownload(let language) = model.translation {
-            LabeledContent("This song is in \(language.name), which your Mac has to download first") {
-                Button("Download…") {
-                    if download?.source == language {
-                        download?.invalidate()
-                    } else {
-                        download = TranslationSession.Configuration(source: language, target: AppleTranslator.target)
-                    }
-                }
+            LabeledContent {
+                Button("Download…") { download(language) }
+            } label: {
+                Text("This song is in \(language.name)")
+                Text("Your Mac has to download \(language.name) once to translate it.")
             }
         } else if model.translation == .unavailable {
             Text("Your Mac can't translate this song").foregroundStyle(.secondary)
+        } else if case .translated = model.translation {
+            Label("Translating this song", systemImage: "checkmark.circle.fill")
+                .foregroundStyle(.green)
+        }
+    }
+}
+
+// MARK: - General
+
+private struct GeneralPage: View {
+    @Bindable var settings: AppSettings
+    @State private var opensAtLogin = SMAppService.mainApp.status == .enabled
+    @State private var loginProblem: String?
+
+    var body: some View {
+        Form {
+            Section {
+                Toggle(isOn: $settings.showsInDock) {
+                    Text("Show in the Dock")
+                    Text("Click the Dock icon to come back here, even when the menu bar is full.")
+                }
+                .onChange(of: settings.showsInDock) { _, shows in showInDock(shows) }
+                Toggle("Open at login", isOn: openAtLogin)
+                if let loginProblem {
+                    Text(loginProblem).foregroundStyle(.red)
+                }
+            }
+            Section {
+                LabeledContent {
+                    Button("Quit Sonorus") { NSApp.terminate(nil) }
+                } label: {
+                    Text("Can't see Sonorus?")
+                    Text("Open it again from Spotlight or Applications to come back here.")
+                }
+            }
+            Section {
+                LabeledContent("Version", value: Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "–")
+                LabeledContent("Lyrics from", value: "LRCLIB")
+            }
         }
     }
 
@@ -141,28 +331,16 @@ struct SettingsView: View {
         // Leaving the Dock hides the app's windows, so bring this one back.
         DispatchQueue.main.async { NSApp.activate() }
     }
-
-    /// Half light and half dark, because lyrics have to be readable on both.
-    private var preview: some View {
-        HStack(spacing: 0) {
-            Color.white
-            Color(white: 0.13)
-        }
-    }
-
-    private func color(_ part: WritableKeyPath<LyricStyle, LyricStyle.RGB>) -> Binding<Color> {
-        Binding(
-            get: { settings.style[keyPath: part].color },
-            set: { settings.style[keyPath: part] = LyricStyle.RGB($0) }
-        )
-    }
 }
+
+// MARK: - Window
 
 /// SwiftUI's own settings window opens behind other apps when the app has no Dock icon.
 @MainActor
 final class SettingsWindow {
     private let model: AppModel
     private let settings: AppSettings
+    private let navigation = SettingsNavigation()
     private var window: NSWindow?
 
     init(model: AppModel, settings: AppSettings) {
@@ -170,11 +348,16 @@ final class SettingsWindow {
         self.settings = settings
     }
 
-    func show() {
+    func show() { show(page: nil) }
+
+    func show(page: SettingsPage?) {
+        if let page { navigation.page = page }
         let window = window ?? {
-            let window = NSWindow(contentViewController: NSHostingController(rootView: SettingsView(model: model, settings: settings)))
+            let view = SettingsView(model: model, settings: settings, navigation: navigation)
+            let window = NSWindow(contentViewController: NSHostingController(rootView: view))
             window.title = "Sonorus Settings"
-            window.styleMask = [.titled, .closable]
+            window.styleMask = [.titled, .closable, .miniaturizable, .fullSizeContentView]
+            window.toolbarStyle = .unified
             window.isReleasedWhenClosed = false
             window.center()
             return window

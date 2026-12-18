@@ -5,7 +5,7 @@ import SwiftUI
 struct MenuContent: View {
     let model: AppModel
     @Bindable var settings: AppSettings
-    let openSettings: () -> Void
+    let openSettings: (SettingsPage?) -> Void
 
     var body: some View {
         status
@@ -19,7 +19,7 @@ struct MenuContent: View {
         Toggle("Notch Lyrics", isOn: $settings.showsNotchLine)
         Toggle("Indonesian Translation", isOn: $settings.showsTranslation)
         Divider()
-        Button("Settings…", action: openSettings)
+        Button("Settings…") { openSettings(nil) }
             .keyboardShortcut(",")
         Button("Quit Sonorus") { NSApp.terminate(nil) }
             .keyboardShortcut("q")
@@ -56,7 +56,7 @@ struct MenuContent: View {
             if case .needsDownload(let language) = model.translation, model.downloadingLanguage == language {
                 Text("Downloading \(language.name) to translate this song…")
             } else if case .needsDownload(let language) = model.translation {
-                Button("Download \(language.name) to Translate This Song…", action: openSettings)
+                Button("Download \(language.name) to Translate This Song…") { openSettings(.translation) }
             }
         case .loading: Text("Looking for lyrics…")
         case .instrumental: Text("Instrumental")

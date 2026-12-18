@@ -8,7 +8,7 @@ struct SonorusApp: App {
 
     var body: some Scene {
         MenuBarExtra {
-            MenuContent(model: delegate.model, settings: delegate.settings, openSettings: delegate.settingsWindow.show)
+            MenuContent(model: delegate.model, settings: delegate.settings, openSettings: delegate.settingsWindow.show(page:))
         } label: {
             if delegate.settings.showsMenuBarLine, let text = delegate.model.menuBarText {
                 Text(text)
