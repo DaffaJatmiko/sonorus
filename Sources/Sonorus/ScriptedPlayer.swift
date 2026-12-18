@@ -9,6 +9,12 @@ actor ScriptedPlayer: MusicPlayer {
     private let changeNotification: String
     private let trackID: @Sendable (SBObject) -> String?
     private let trackDuration: @Sendable (SBObject) -> TimeInterval?
+    private let trackArtwork: @Sendable (SBObject) -> Artwork?
+
+    enum Artwork {
+        case link(URL)
+        case image(NSImage)
+    }
 
     // Asking another app blocks until it answers, which a stuck app never does. A thread of its own
     // keeps that away from everything else.
@@ -21,13 +27,15 @@ actor ScriptedPlayer: MusicPlayer {
     private init(
         name: String, bundleID: String, changeNotification: String,
         trackID: @escaping @Sendable (SBObject) -> String?,
-        trackDuration: @escaping @Sendable (SBObject) -> TimeInterval?
+        trackDuration: @escaping @Sendable (SBObject) -> TimeInterval?,
+        trackArtwork: @escaping @Sendable (SBObject) -> Artwork?
     ) {
         self.name = name
         self.bundleID = bundleID
         self.changeNotification = changeNotification
         self.trackID = trackID
         self.trackDuration = trackDuration
+        self.trackArtwork = trackArtwork
         queue = DispatchSerialQueue(label: "Sonorus.\(name)")
     }
 
@@ -38,7 +46,13 @@ actor ScriptedPlayer: MusicPlayer {
             changeNotification: "com.spotify.client.PlaybackStateChanged",
             trackID: { ($0 as any SpotifyTrack).id?() },
             // In milliseconds, although Spotify's own description of it says seconds.
-            trackDuration: { ($0 as any SpotifyTrack).duration.map { TimeInterval($0) / 1000 } }
+            trackDuration: { ($0 as any SpotifyTrack).duration.map { TimeInterval($0) / 1000 } },
+            // Spotify still hands out some links without https, which macOS refuses to load.
+            trackArtwork: { track in
+                guard var link = (track as any SpotifyTrack).artworkUrl.flatMap(URLComponents.init(string:)) else { return nil }
+                link.scheme = "https"
+                return link.url.map { .link($0) }
+            }
         )
     }
 
@@ -48,8 +62,43 @@ actor ScriptedPlayer: MusicPlayer {
             bundleID: "com.apple.Music",
             changeNotification: "com.apple.Music.playerInfo",
             trackID: { ($0 as any AppleMusicTrack).persistentID },
-            trackDuration: { ($0 as any AppleMusicTrack).duration }
+            trackDuration: { ($0 as any AppleMusicTrack).duration },
+            trackArtwork: { track in
+                let first = (track as any AppleMusicTrack).artworks?().firstObject as? SBObject
+                return (first.flatMap { ($0 as any MusicArtwork).data }).map { .image($0) }
+            }
         )
+    }
+
+    func artwork(of track: Track) async -> Data? {
+        guard let app = NSRunningApplication.runningApplications(withBundleIdentifier: bundleID).first,
+              permission(for: app.processIdentifier, askIfNeeded: false) == noErr,
+              let player = SBApplication(processIdentifier: app.processIdentifier) as (any ScriptedApplication)?,
+              let current = player.currentTrack, trackID(current) == track.id
+        else { return nil }
+        switch trackArtwork(current) {
+        case .link(let link):
+            guard let (data, _) = try? await URLSession.shared.data(from: link) else { return nil }
+            return NSImage(data: data).flatMap(Self.thumbnail)
+        case .image(let image):
+            return Self.thumbnail(image)
+        case nil:
+            return nil
+        }
+    }
+
+    /// Covers can be thousands of pixels wide. The card only needs a small one.
+    private static func thumbnail(_ image: NSImage) -> Data? {
+        let side = 240
+        guard let bitmap = NSBitmapImageRep(
+            bitmapDataPlanes: nil, pixelsWide: side, pixelsHigh: side, bitsPerSample: 8, samplesPerPixel: 4,
+            hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0
+        ) else { return nil }
+        NSGraphicsContext.saveGraphicsState()
+        NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: bitmap)
+        image.draw(in: NSRect(x: 0, y: 0, width: side, height: side))
+        NSGraphicsContext.restoreGraphicsState()
+        return bitmap.representation(using: .jpeg, properties: [.compressionFactor: 0.85])
     }
 
     func read() -> PlayerReading {
@@ -136,12 +185,18 @@ actor ScriptedPlayer: MusicPlayer {
 @objc private protocol SpotifyTrack {
     @objc optional func id() -> String
     @objc optional var duration: Int { get }
+    @objc optional var artworkUrl: String { get }
 }
 
 @objc private protocol AppleMusicTrack {
     @objc optional var persistentID: String { get }
     @objc optional var duration: Double { get }
+    @objc optional func artworks() -> SBElementArray
+}
+
+@objc private protocol MusicArtwork {
+    @objc optional var data: NSImage { get }
 }
 
 extension SBApplication: ScriptedApplication {}
-extension SBObject: ScriptedTrack, SpotifyTrack, AppleMusicTrack {}
+extension SBObject: ScriptedTrack, SpotifyTrack, AppleMusicTrack, MusicArtwork {}

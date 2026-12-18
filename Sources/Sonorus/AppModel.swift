@@ -1,5 +1,6 @@
 import Foundation
 import Observation
+import os
 import SonorusCore
 
 /// Follows the music apps, finds the lyrics, and decides which line is showing.
@@ -19,6 +20,8 @@ final class AppModel {
     private(set) var visibleText: String?
     /// Nil while there is nothing to translate, or it hasn't been looked at yet.
     private(set) var translation: LyricsTranslation?
+    /// The cover of the song playing, as image data. Nil while it loads or when there is none.
+    private(set) var artwork: Data?
     /// A language macOS is downloading so this song can be translated.
     private(set) var downloadingLanguage: Locale.Language?
 
@@ -32,7 +35,9 @@ final class AppModel {
     @ObservationIgnored private var lineTask: Task<Void, Never>?
     @ObservationIgnored private var translationTask: Task<Void, Never>?
     @ObservationIgnored private var downloadTask: Task<Void, Never>?
+    @ObservationIgnored private var artworkTask: Task<Void, Never>?
 
+    private static let log = Logger(subsystem: "local.sonorus.app", category: "NowPlaying")
     /// macOS hides a menu bar item completely when it doesn't fit, and there is little room beside the notch.
     private static let menuBarLimit = 36
     /// Lines appear slightly early, so they can be read as they are sung.
@@ -105,8 +110,31 @@ final class AppModel {
         guard new != old else { return }
         let followedTrack = playback?.track
         choice.update(name, to: new)
-        if let track = playback?.track, track != followedTrack { loadLyrics(for: track) }
+        if let track = playback?.track, track != followedTrack {
+            loadLyrics(for: track)
+            loadArtwork(for: track)
+        }
         followLines()
+    }
+
+    private func loadArtwork(for track: Track) {
+        artworkTask?.cancel()
+        artwork = nil
+        guard let player = players.first(where: { $0.name == playerName }) else { return }
+        artworkTask = Task {
+            // Players sometimes switch songs a moment before they switch covers.
+            for pause in [0.5, 2] {
+                try? await Task.sleep(for: .seconds(pause))
+                if Task.isCancelled { return }
+                if let found = await player.artwork(of: track) {
+                    guard !Task.isCancelled else { return }
+                    artwork = found
+                    Self.log.info("Loaded a cover from \(player.name, privacy: .public): \(found.count, privacy: .public) bytes")
+                    return
+                }
+            }
+            Self.log.info("\(player.name, privacy: .public) has no cover for this song")
+        }
     }
 
     private func loadLyrics(for track: Track) {

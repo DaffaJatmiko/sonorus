@@ -13,6 +13,8 @@ struct DemoPlayer: MusicPlayer {
         return .playback(Playback(track: track, isPlaying: true, position: position, measuredAt: now))
     }
 
+    func artwork(of track: Track) async -> Data? { nil }
+
     func changes() -> AsyncStream<Void> { AsyncStream { $0.finish() } }
 }
 

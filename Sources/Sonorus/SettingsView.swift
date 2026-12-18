@@ -1,17 +1,19 @@
 import AppKit
 import ServiceManagement
+import SonorusCore
 import SwiftUI
 import Translation
 import _Translation_SwiftUI // Normally implied, but Scripts/test.sh has to turn that off.
 
 enum SettingsPage: String, CaseIterable, Identifiable {
-    case lyrics, translation, general
+    case lyrics, nowPlaying, translation, general
 
     var id: Self { self }
 
     var title: String {
         switch self {
         case .lyrics: "Lyrics"
+        case .nowPlaying: "Now Playing"
         case .translation: "Translation"
         case .general: "General"
         }
@@ -20,6 +22,7 @@ enum SettingsPage: String, CaseIterable, Identifiable {
     var symbol: String {
         switch self {
         case .lyrics: "music.note"
+        case .nowPlaying: "rectangle.inset.topright.filled"
         case .translation: "character.bubble"
         case .general: "gearshape"
         }
@@ -28,6 +31,7 @@ enum SettingsPage: String, CaseIterable, Identifiable {
     var tint: Color {
         switch self {
         case .lyrics: .purple
+        case .nowPlaying: .orange
         case .translation: .green
         case .general: .gray
         }
@@ -67,12 +71,14 @@ struct SettingsView: View {
             Group {
                 switch navigation.page ?? .lyrics {
                 case .lyrics: LyricsPage(model: model, settings: settings)
+                case .nowPlaying: NowPlayingPage(model: model, settings: settings)
                 case .translation: TranslationPage(model: model, settings: settings, download: startDownload)
                 case .general: GeneralPage(settings: settings)
                 }
             }
             .formStyle(.grouped)
             .navigationTitle((navigation.page ?? .lyrics).title)
+            .environment(navigation)
         }
         .frame(width: 720, height: 640)
         .translationTask(download) { session in
@@ -134,10 +140,9 @@ private struct LyricsPage: View {
                 Toggle("In the menu bar", isOn: $settings.showsMenuBarLine)
                 Toggle("Below the notch", isOn: $settings.showsNotchLine)
                 LabeledContent("Position on screen") {
-                    Button(model.isMovingFloatingLine ? "Done Moving" : "Move Lyrics") {
+                    Button(model.isMovingFloatingLine ? "Done Moving" : "Move Lyrics and Card") {
                         model.isMovingFloatingLine.toggle()
                     }
-                    .disabled(!settings.showsFloatingLine && !model.isMovingFloatingLine)
                 }
             }
             Section {
@@ -221,6 +226,59 @@ private struct SliderRow: View {
             .labelsHidden()
         }
     }
+}
+
+// MARK: - Now Playing
+
+private struct NowPlayingPage: View {
+    let model: AppModel
+    @Bindable var settings: AppSettings
+
+    private static let example = Track(id: "example", title: "Television / So Far So Good", artist: "Rex Orange County",
+                                       album: "Pony", duration: 204)
+
+    var body: some View {
+        Form {
+            Section {
+                NowPlayingCard(
+                    track: model.playback?.track ?? Self.example,
+                    playback: model.playback ?? Playback(track: Self.example, isPlaying: false, position: 86, measuredAt: .now),
+                    artwork: model.artwork,
+                    style: settings.style
+                )
+                .frame(maxWidth: .infinity, minHeight: 170)
+                .background {
+                    LinearGradient(colors: [Color(red: 0.17, green: 0.35, blue: 0.46), Color(red: 0.78, green: 0.42, blue: 0.52)],
+                                   startPoint: .topLeading, endPoint: .bottomTrailing)
+                }
+                .listRowInsets(EdgeInsets())
+            }
+            Section {
+                Toggle(isOn: $settings.showsNowPlaying) {
+                    Text("Show the now-playing card")
+                    Text("The song, artist, album and how far along it is, floating in a corner. Hidden when nothing is playing.")
+                }
+                LabeledContent {
+                    Button(model.isMovingFloatingLine ? "Done Moving" : "Move Lyrics and Card") {
+                        model.isMovingFloatingLine.toggle()
+                    }
+                } label: {
+                    Text("Position on screen")
+                    Text("Drag the card anywhere, then click Done Moving.")
+                }
+            }
+            Section {
+                LabeledContent {
+                    Button("Edit Look…") { navigation.page = .lyrics }
+                } label: {
+                    Text("Colours")
+                    Text("The card uses the same style and colours as the lyrics.")
+                }
+            }
+        }
+    }
+
+    @Environment(SettingsNavigation.self) private var navigation
 }
 
 // MARK: - Translation

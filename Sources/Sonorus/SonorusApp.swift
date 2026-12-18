@@ -25,6 +25,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     let settings = AppSettings()
     lazy var settingsWindow = SettingsWindow(model: model, settings: settings)
     private var panel: FloatingPanel?
+    private var nowPlayingPanel: FloatingPanel?
     private var notchPanel: NotchPanel?
 
     override init() {
@@ -45,13 +46,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         let model = model
-        let panel = FloatingPanel(content: FloatingLyricView(model: model, settings: settings)
+        let panel = FloatingPanel.lyrics(content: FloatingLyricView(model: model, settings: settings)
             .onChange(of: model.isMovingFloatingLine) { [weak self] _, isMoving in
                 self?.panel?.canBeMoved = isMoving
+                self?.nowPlayingPanel?.canBeMoved = isMoving
             }
             .onChange(of: settings.showsTranslation) { model.updateTranslation() })
         self.panel = panel
         panel.orderFrontRegardless()
+        let nowPlayingPanel = FloatingPanel.nowPlaying(content: NowPlayingView(model: model, settings: settings))
+        self.nowPlayingPanel = nowPlayingPanel
+        nowPlayingPanel.orderFrontRegardless()
         notchPanel = NotchPanel(model: model, settings: settings)
         model.start()
         if settings.showsInDock { NSApp.setActivationPolicy(.regular) }
@@ -60,7 +65,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// What right-clicking the Dock icon shows. macOS adds Quit on its own.
     func applicationDockMenu(_ sender: NSApplication) -> NSMenu? {
         let menu = NSMenu()
-        menu.addItem(withTitle: model.isMovingFloatingLine ? "Done Moving" : "Move Lyrics", action: #selector(toggleMoving), keyEquivalent: "")
+        menu.addItem(withTitle: model.isMovingFloatingLine ? "Done Moving" : "Move Lyrics and Card", action: #selector(toggleMoving), keyEquivalent: "")
         menu.addItem(withTitle: "Settings…", action: #selector(showSettings), keyEquivalent: "")
         return menu
     }

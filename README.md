@@ -1,6 +1,6 @@
 # sonorus
 
-Synced lyrics for the song you're playing, floating above your other windows, in the menu bar and below the notch. A native macOS 26 app with no login.
+Synced lyrics for the song you're playing, floating above your other windows, in the menu bar and below the notch, with a now-playing card in the corner. A native macOS 26 app with no login.
 
 ## Build and run
 
@@ -29,10 +29,11 @@ Run the tests with `Scripts/test.sh`.
 
 | To change | Look in |
 | --- | --- |
-| What can be styled, and the starting look | `Sources/Sonorus/LyricStyle.swift` |
+| What can be styled, the starting look and the ready-made styles | `Sources/Sonorus/LyricStyle.swift` |
 | The app icon (then run `Scripts/make-icon.sh`) | `Scripts/make-icon.swift` |
 | The settings window | `Sources/Sonorus/SettingsView.swift`, `AppSettings.swift` |
 | The floating line | `Sources/Sonorus/LyricPill.swift`, `FloatingLyricView.swift`, `FloatingPanel.swift` |
+| The now-playing card | `Sources/Sonorus/NowPlayingCard.swift` |
 | The notch | `Sources/Sonorus/NotchPanel.swift` |
 | The menu | `Sources/Sonorus/MenuContent.swift` |
 | Which line shows when | `Sources/Sonorus/AppModel.swift` |
@@ -40,7 +41,7 @@ Run the tests with `Scripts/test.sh`.
 | Translation | `Sources/Sonorus/LyricsTranslator.swift` |
 | Finding and saving lyrics | `Sources/SonorusCore` |
 
-Lyrics come from [LRCLIB](https://lrclib.net), which is sent the song's title, artist, album and length. They are saved in `~/Library/Application Support/Sonorus/Lyrics`.
+Lyrics come from [LRCLIB](https://lrclib.net), which is sent the song's title, artist, album and length. Spotify album covers are loaded from the link Spotify gives for them. They are saved in `~/Library/Application Support/Sonorus/Lyrics`.
 
 Translation uses the translator built into macOS. Each language has to be downloaded once: play a song in it, then choose Download in the Sonorus menu.
 
@@ -52,5 +53,11 @@ Translation uses the translator built into macOS. Each language has to be downlo
 - [x] Indonesian translation, on this Mac
 - [x] Lyrics at the notch
 - [x] Settings: font, size, text colour, background and opacity
+
+## Version 2
+
+- [x] Ready-made styles, and text opacity next to background opacity
+- [x] Settings window with a sidebar and a live preview
+- [x] Now-playing card: cover, song, artist, album and progress
 
 Parts are adapted from Lyric Fever. See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
