@@ -113,7 +113,8 @@ struct NowPlayingCard: View {
     }
 }
 
-/// The song's lyrics scrolling along, with the line being sung bright and the others faded.
+/// The song's lyrics scrolling along. The line being sung stays in the middle, bigger and bold; the
+/// others get smaller and fainter the further they are from it, as in Apple Music and Spotify.
 struct CardLyrics: View {
     enum Content: Equatable {
         case none
@@ -123,8 +124,9 @@ struct CardLyrics: View {
 
     let content: Content
     let style: LyricStyle
-    /// The text size of each line, which grows with the card.
+    /// The text size of the line being sung, which grows with the card.
     var size: CGFloat = 17
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         switch content {
@@ -136,51 +138,90 @@ struct CardLyrics: View {
                 .opacity(0.6)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         case .lines(let lines, let current, let translation):
-            ScrollViewReader { scroller in
-                ScrollView(.vertical) {
-                    VStack(alignment: .leading, spacing: size * 0.7) {
-                        ForEach(lines.indices, id: \.self) { index in
-                            line(lines[index], index: index, current: current,
-                                 translation: index == current ? translation : nil)
+            GeometryReader { space in
+                ScrollViewReader { scroller in
+                    ScrollView(.vertical) {
+                        VStack(spacing: size * 0.6) {
+                            ForEach(lines.indices, id: \.self) { index in
+                                CardLyricLine(
+                                    text: lines[index],
+                                    translation: index == current ? translation : nil,
+                                    distance: current.map { abs(index - $0) } ?? index + 1,
+                                    style: style, size: size
+                                )
                                 .id(index)
+                            }
+                        }
+                        .frame(maxWidth: .infinity)
+                        // Room above the first line and below the last, so they too can sit in the middle.
+                        .padding(.vertical, space.size.height / 2)
+                    }
+                    .scrollIndicators(.never)
+                    .scrollDisabled(true)
+                    .mask {
+                        LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black, location: 0.2),
+                                               .init(color: .black, location: 0.8), .init(color: .clear, location: 1)],
+                                       startPoint: .top, endPoint: .bottom)
+                    }
+                    .onAppear { scroller.scrollTo(current ?? 0, anchor: .center) }
+                    .onChange(of: space.size) { scroller.scrollTo(current ?? 0, anchor: .center) }
+                    .onChange(of: current) { _, now in
+                        withAnimation(reduceMotion ? nil : .spring(duration: 0.6, bounce: 0.12)) {
+                            scroller.scrollTo(now ?? 0, anchor: .center)
                         }
                     }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.vertical, 6)
-                }
-                .scrollIndicators(.never)
-                .scrollDisabled(true)
-                .mask {
-                    LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black, location: 0.12),
-                                           .init(color: .black, location: 0.82), .init(color: .clear, location: 1)],
-                                   startPoint: .top, endPoint: .bottom)
-                }
-                .onAppear { scroller.scrollTo(current ?? 0, anchor: Self.anchor) }
-                .onChange(of: current) { _, now in
-                    withAnimation(.smooth(duration: 0.5)) { scroller.scrollTo(now ?? 0, anchor: Self.anchor) }
                 }
             }
         }
     }
+}
 
-    /// The line being sung sits a third of the way down, so earlier lines stay in view above it.
-    private static let anchor = UnitPoint(x: 0, y: 0.33)
+/// One line of the lyrics, styled by how far it is from the line being sung.
+private struct CardLyricLine: View {
+    let text: String
+    let translation: String?
+    /// 0 for the line being sung, 1 for the lines next to it, and so on.
+    let distance: Int
+    let style: LyricStyle
+    let size: CGFloat
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    private func line(_ text: String, index: Int, current: Int?, translation: String?) -> some View {
-        let isCurrent = index == current
-        let isPast = current.map { index < $0 } ?? false
-        return VStack(alignment: .leading, spacing: size * 0.18) {
+    private var isCurrent: Bool { distance == 0 }
+
+    var body: some View {
+        VStack(spacing: size * 0.2) {
             Text(text.isEmpty ? "♪" : text)
-                .font(style.font(size: size))
+                .modifier(LyricFont(style: style, size: isCurrent ? size : size * 0.8, weight: isCurrent ? .bold : .semibold))
             if let translation {
                 Text(translation)
-                    .font(style.font(size: size * 0.76))
+                    .font(style.font(size: size * 0.64, weight: .medium))
                     .opacity(0.8)
+                    .transition(.opacity)
             }
         }
-        .opacity(isCurrent ? 1 : isPast ? 0.35 : 0.55)
+        .multilineTextAlignment(.center)
         .fixedSize(horizontal: false, vertical: true)
-        .animation(.smooth(duration: 0.4), value: isCurrent)
+        .frame(maxWidth: .infinity)
+        // The next line stays sharp enough to read ahead; lines further away step back.
+        .opacity(isCurrent ? 1 : distance == 1 ? 0.5 : 0.28)
+        .blur(radius: distance >= 2 ? 0.6 : 0)
+        .animation(reduceMotion ? nil : .spring(duration: 0.5, bounce: 0.1), value: distance)
+    }
+}
+
+/// A font whose size can be animated, so a line grows smoothly when its turn comes instead of jumping.
+private struct LyricFont: ViewModifier, Animatable {
+    let style: LyricStyle
+    var size: CGFloat
+    let weight: Font.Weight
+
+    nonisolated var animatableData: CGFloat {
+        get { size }
+        set { size = newValue }
+    }
+
+    func body(content: Content) -> some View {
+        content.font(style.font(size: size, weight: weight))
     }
 }
 

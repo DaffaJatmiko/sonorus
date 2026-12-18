@@ -29,10 +29,10 @@ struct LyricStyle: Equatable {
     static let cornerRadius: CGFloat = 28
     static let lineChange = Animation.smooth(duration: 0.35)
 
-    func font(size: Double? = nil) -> Font {
+    func font(size: Double? = nil, weight: Font.Weight = .semibold) -> Font {
         let size = size ?? fontSize
-        return fontFamily.map { Font.custom($0, fixedSize: size).weight(.semibold) }
-            ?? .system(size: size, weight: .semibold, design: .rounded)
+        return fontFamily.map { Font.custom($0, fixedSize: size).weight(weight) }
+            ?? .system(size: size, weight: weight, design: .rounded)
     }
 
     struct RGB: Codable, Equatable {
