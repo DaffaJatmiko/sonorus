@@ -236,6 +236,9 @@ struct CardLyrics: View {
                     .offset(y: offset)
                 }
                 .clipped()
+                // Hiding the lines that run past the lyrics doesn't stop them taking clicks. Without this, a
+                // click on the buttons above or below could land on a hidden line and jump the song there.
+                .contentShape(.rect)
             .mask {
                 LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black, location: 0.18),
                                        .init(color: .black, location: 0.82), .init(color: .clear, location: 1)],
