@@ -241,7 +241,8 @@ private struct NowPlayingPage: View {
                                        album: "Pony", duration: 204)
     private static let exampleLines = CardLyrics.Content.lines(
         ["I've been thinking 'bout the way you laugh", "So far, so good, I'm doing fine",
-         "Don't you worry 'bout me", "I'll be waiting by the phone"],
+         "Don't you worry 'bout me", "I'll be waiting by the phone"]
+            .enumerated().map { LyricLine(start: Double($0.offset) * 4, text: $0.element) },
         current: 1, translation: "Sejauh ini baik, aku baik-baik saja"
     )
 

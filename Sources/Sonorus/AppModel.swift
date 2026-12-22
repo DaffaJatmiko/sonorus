@@ -80,11 +80,14 @@ final class AppModel {
         return lines[line]
     }
 
-    /// Previous, play/pause or next, sent to the music app being followed.
+    /// Previous, play/pause, next or a jump, sent to the music app being followed.
     func control(_ command: PlayerCommand) {
         guard let player = players.first(where: { $0.name == playerName }) else { return }
         Task {
             await player.perform(command)
+            await refresh(player)
+            // Players can report where they were for a moment after a jump or a song change.
+            try? await Task.sleep(for: .milliseconds(400))
             await refresh(player)
         }
     }

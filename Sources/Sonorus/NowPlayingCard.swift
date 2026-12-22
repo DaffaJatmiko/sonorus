@@ -19,6 +19,10 @@ struct NowPlayingCard: View {
     static let closeInset: CGFloat = 8
     static let closeSize: CGFloat = 20
 
+    private var seek: ((TimeInterval) -> Void)? {
+        control.map { control in { control(.seek(to: $0)) } }
+    }
+
     private var text: Color { style.textColor.color.opacity(style.textOpacity) }
     private var layout: CardLayout {
         CardLayout(width: options.width, height: options.height, showsLyrics: options.showsLyrics)
@@ -32,11 +36,11 @@ struct NowPlayingCard: View {
         VStack(alignment: .leading, spacing: 12) {
             if layout != .lyricsOnly, hasHeader { header }
             if options.showsLyrics {
-                CardLyrics(content: lyrics, style: style, size: CardLayout.lyricSize(forWidth: options.width))
+                CardLyrics(content: lyrics, style: style, size: CardLayout.lyricSize(forWidth: options.width), onSeek: seek)
                     .frame(maxHeight: .infinity)
             }
             if layout != .lyricsOnly, options.showsProgress, let playback, track.duration > 0 {
-                ProgressRow(playback: playback, duration: track.duration)
+                ProgressRow(playback: playback, duration: track.duration, onSeek: seek)
             }
             if layout == .full, options.showsButtons { buttons(small: false) }
         }
@@ -156,13 +160,15 @@ struct CardLyrics: View {
     enum Content: Equatable {
         case none
         case message(String)
-        case lines([String], current: Int?, translation: String?)
+        case lines([LyricLine], current: Int?, translation: String?)
     }
 
     let content: Content
     let style: LyricStyle
     /// The text size of the line being sung, which grows with the card.
     var size: CGFloat = 17
+    /// Clicking a line jumps there, as in Spotify. Nil in previews.
+    var onSeek: ((TimeInterval) -> Void)?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
@@ -180,12 +186,25 @@ struct CardLyrics: View {
                     ScrollView(.vertical) {
                         VStack(spacing: size * 0.6) {
                             ForEach(lines.indices, id: \.self) { index in
-                                CardLyricLine(
-                                    text: lines[index],
+                                let line = CardLyricLine(
+                                    text: lines[index].text,
                                     translation: index == current ? translation : nil,
                                     distance: current.map { abs(index - $0) } ?? index + 1,
                                     style: style, size: size
                                 )
+                                Group {
+                                    if let onSeek {
+                                        // A tap rather than a button: a button would also fire at the end of
+                                        // a drag, and keep the card from being moved by its lyrics.
+                                        line.contentShape(.rect)
+                                            .onTapGesture { onSeek(lines[index].start) }
+                                            .accessibilityAddTraits(.isButton)
+                                            .accessibilityHint("Plays the song from this line")
+                                            .accessibilityAction { onSeek(lines[index].start) }
+                                    } else {
+                                        line
+                                    }
+                                }
                                 .id(index)
                             }
                         }
@@ -262,22 +281,48 @@ private struct LyricFont: ViewModifier, Animatable {
     }
 }
 
-/// How far into the song, ticking along by itself between readings from the player.
+/// How far into the song, ticking along by itself between readings from the player. Click or drag
+/// the bar to jump; it thickens while held, as in Apple Music.
 private struct ProgressRow: View {
     let playback: Playback
     let duration: TimeInterval
+    var onSeek: ((TimeInterval) -> Void)?
+
+    /// Where the bar is held, from 0 to 1. Kept a moment after letting go, until the player has
+    /// jumped, so the bar doesn't spring back first.
+    @State private var held: Double?
+    @State private var isDragging = false
+    @State private var letGo = 0
 
     var body: some View {
         TimelineView(.periodic(from: .now, by: 0.5)) { context in
-            let position = min(playback.position(at: context.date), duration)
+            let position = held.map { $0 * duration } ?? min(playback.position(at: context.date), duration)
             VStack(spacing: 3) {
                 GeometryReader { space in
                     Capsule().opacity(0.25)
                         .overlay(alignment: .leading) {
                             Capsule().frame(width: max(4, space.size.width * position / duration))
                         }
+                        .frame(height: isDragging ? 7 : 4)
+                        .frame(maxHeight: .infinity)
+                        // Taller than the bar, so it is easy to hit.
+                        .contentShape(.rect)
+                        .highPriorityGesture(
+                            DragGesture(minimumDistance: 0)
+                                .onChanged { drag in
+                                    isDragging = true
+                                    held = min(max(drag.location.x / max(space.size.width, 1), 0), 1)
+                                }
+                                .onEnded { _ in
+                                    isDragging = false
+                                    if let held { onSeek?(held * duration) }
+                                    letGo += 1
+                                },
+                            isEnabled: onSeek != nil
+                        )
+                        .animation(.spring(duration: 0.25), value: isDragging)
                 }
-                .frame(height: 4)
+                .frame(height: 12)
                 HStack {
                     Text(Self.time(position))
                     Spacer()
@@ -286,6 +331,13 @@ private struct ProgressRow: View {
                 .font(.system(size: 10).monospacedDigit())
                 .opacity(0.65)
             }
+        }
+        .onChange(of: playback) { if !isDragging { held = nil } }
+        .task(id: letGo) {
+            // In case the player didn't jump.
+            guard letGo > 0 else { return }
+            try? await Task.sleep(for: .seconds(1.5))
+            if !isDragging { held = nil }
         }
         .accessibilityElement()
         .accessibilityLabel("\(Self.time(playback.position)) of \(Self.time(duration))")
@@ -322,10 +374,9 @@ struct NowPlayingView: View {
         case .notFound: return .message("No lyrics for this song")
         case .failed: return .message("Couldn't reach the lyrics database")
         case .synced(let lyrics):
-            let lines = lyrics.lines.map(\.text)
             let current = model.currentLineIndex
-            let translation = settings.showsTranslation ? current.flatMap { model.translation(of: lines[$0]) } : nil
-            return .lines(lines, current: current, translation: translation)
+            let translation = settings.showsTranslation ? current.flatMap { model.translation(of: lyrics.lines[$0].text) } : nil
+            return .lines(lyrics.lines, current: current, translation: translation)
         }
     }
 

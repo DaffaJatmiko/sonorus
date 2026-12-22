@@ -13,7 +13,7 @@ open build/Sonorus.app
 
 To install it in Applications instead, so Spotlight and Launchpad find it, run `Scripts/install.sh`.
 
-If the menu bar is too full to show Sonorus, click its Dock icon, or open it again from Spotlight or Applications. That brings up its settings window, which has everything the menu has. Settings can also hide the Dock icon and open Sonorus at login.
+If the menu bar is too full to show Sonorus, click its Dock icon, or open it again from Spotlight or Applications. That brings up its settings window, which has everything the menu has. Right-clicking the Dock icon turns the card and the floating lyrics on and off. Settings can also hide the Dock icon and open Sonorus at login.
 
 The first time, macOS asks whether Sonorus may control Spotify, and the same for Music. It only uses this to read the current song and position.
 
@@ -60,5 +60,6 @@ Translation uses the translator built into macOS. Each language has to be downlo
 - [x] Settings window with a sidebar and a live preview
 - [x] Now-playing card: cover, song, artist, album and progress
 - [x] Lyrics in the card like Spotify's, previous/play/next buttons, a switch for each part, moved and resized by dragging like a window
+- [x] Close button on the card; click a lyric line or the progress bar to jump there
 
 Parts are adapted from Lyric Fever. See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

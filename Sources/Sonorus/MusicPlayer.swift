@@ -1,8 +1,10 @@
 import Foundation
 import SonorusCore
 
-enum PlayerCommand {
+enum PlayerCommand: Sendable {
     case previous, playPause, next
+    /// Jumps to this many seconds into the song.
+    case seek(to: TimeInterval)
 }
 
 /// Something that plays music.

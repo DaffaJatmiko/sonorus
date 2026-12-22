@@ -76,6 +76,7 @@ actor ScriptedPlayer: MusicPlayer {
         case .previous: player.previousTrack?()
         case .playPause: player.playpause?()
         case .next: player.nextTrack?()
+        case .seek(let position): player.setPlayerPosition?(max(0, position))
         }
     }
 
@@ -188,6 +189,7 @@ actor ScriptedPlayer: MusicPlayer {
     @objc optional var currentTrack: SBObject { get }
     @objc optional var playerState: PlayerState { get }
     @objc optional var playerPosition: Double { get }
+    @objc optional func setPlayerPosition(_ position: Double)
     @objc optional func playpause()
     @objc optional func nextTrack()
     @objc optional func previousTrack()
