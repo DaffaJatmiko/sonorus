@@ -114,6 +114,7 @@ struct NowPlayingCard: View {
                 .font(.system(size: size))
                 .contentTransition(.symbolEffect(.replace))
                 .frame(width: small ? 24 : 34, height: 28)
+                .background { HoverFill(shape: Capsule()) }
                 .contentShape(.rect)
         }
         .buttonStyle(PressStyle())
@@ -130,6 +131,23 @@ private struct PressStyle: ButtonStyle {
             .scaleEffect(configuration.isPressed ? scale : 1)
             .opacity(configuration.isPressed ? 0.6 : 1)
             .animation(.spring(duration: 0.2), value: configuration.isPressed)
+    }
+}
+
+/// A faint fill behind something clickable while the pointer is over it, as in Apple Music. SwiftUI's
+/// own hover tracking doesn't reach this card, which never becomes the active window, so the card's
+/// window tells it where the pointer is.
+private struct HoverFill<S: Shape>: View {
+    let shape: S
+    /// Nil in previews.
+    @Environment(CardPointer.self) private var pointer: CardPointer?
+    @State private var frame = CGRect.zero
+
+    var body: some View {
+        let isHovered = pointer?.location.map(frame.contains) ?? false
+        shape.fill(.foreground.opacity(isHovered ? 0.14 : 0))
+            .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { frame = $0 }
+            .animation(.easeOut(duration: 0.15), value: isHovered)
     }
 }
 
@@ -154,22 +172,41 @@ private struct CloseButton: View {
     }
 }
 
-/// The song's lyrics scrolling along. The line being sung stays in the middle, bigger and bold; the
-/// others get smaller and fainter the further they are from it, as in Apple Music and Spotify.
+/// The song's lyrics gliding along, as in Apple Music and Spotify. The line being sung stays in the
+/// middle and the others fade the further they are from it. Scroll to read ahead or back; the lyrics
+/// return to the song when Sync is clicked, or by themselves a few seconds after the last scroll.
+///
+/// Every line has the same size and weight, so moving on to the next line never lays the text out
+/// again: the lyrics slide, and lines only fade and scale, which the graphics chip does smoothly.
 struct CardLyrics: View {
     enum Content: Equatable {
         case none
         case message(String)
-        case lines([LyricLine], current: Int?, translation: String?)
+        /// `translations` has the Indonesian for each line that has one, keyed by the line's text.
+        case lines([LyricLine], current: Int?, translations: [String: String])
     }
 
     let content: Content
     let style: LyricStyle
-    /// The text size of the line being sung, which grows with the card.
+    /// The text size of the lyrics, which grows with the card.
     var size: CGFloat = 17
     /// Clicking a line jumps there, as in Spotify. Nil in previews.
     var onSeek: ((TimeInterval) -> Void)?
+
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    /// Nil in previews.
+    @Environment(CardPointer.self) private var pointer: CardPointer?
+    /// How tall each line is. Only heights are measured, never positions: a position would include the
+    /// slide that centres the current line, and measuring it would move the lines again, without end.
+    @State private var heights: [Int: CGFloat] = [:]
+    /// The visible part, in the card's coordinates.
+    @State private var viewport = CGRect.zero
+    /// How far the lyrics have been scrolled by hand, or nil while they follow the song.
+    @State private var browsed: CGFloat?
+    @State private var scrolls = 0
+
+    private static let returnDelay = Duration.seconds(8)
+    private var glide: Animation? { reduceMotion ? nil : .spring(duration: 0.7, bounce: 0.08) }
 
     var body: some View {
         switch content {
@@ -180,109 +217,169 @@ struct CardLyrics: View {
                 .font(.system(size: 13))
                 .opacity(0.6)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
-        case .lines(let lines, let current, let translation):
-            GeometryReader { space in
-                ScrollViewReader { scroller in
-                    ScrollView(.vertical) {
-                        VStack(spacing: size * 0.6) {
-                            ForEach(lines.indices, id: \.self) { index in
-                                let line = CardLyricLine(
-                                    text: lines[index].text,
-                                    translation: index == current ? translation : nil,
-                                    distance: current.map { abs(index - $0) } ?? index + 1,
-                                    style: style, size: size
-                                )
-                                Group {
-                                    if let onSeek {
-                                        // A tap rather than a button: a button would also fire at the end of
-                                        // a drag, and keep the card from being moved by its lyrics.
-                                        line.contentShape(.rect)
-                                            .onTapGesture { onSeek(lines[index].start) }
-                                            .accessibilityAddTraits(.isButton)
-                                            .accessibilityHint("Plays the song from this line")
-                                            .accessibilityAction { onSeek(lines[index].start) }
-                                    } else {
-                                        line
-                                    }
-                                }
-                                .id(index)
-                            }
-                        }
-                        .frame(maxWidth: .infinity)
-                        // Room above the first line and below the last, so they too can sit in the middle.
-                        .padding(.vertical, space.size.height / 2)
-                    }
-                    .scrollIndicators(.never)
-                    .scrollDisabled(true)
-                    .mask {
-                        LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black, location: 0.2),
-                                               .init(color: .black, location: 0.8), .init(color: .clear, location: 1)],
-                                       startPoint: .top, endPoint: .bottom)
-                    }
-                    .onAppear { scroller.scrollTo(current ?? 0, anchor: .center) }
-                    .onChange(of: space.size) { scroller.scrollTo(current ?? 0, anchor: .center) }
-                    .onChange(of: current) { _, now in
-                        withAnimation(reduceMotion ? nil : .spring(duration: 0.6, bounce: 0.12)) {
-                            scroller.scrollTo(now ?? 0, anchor: .center)
+        case .lines(let lines, let current, let translations):
+            let spans = spans(lineCount: lines.count)
+            let following = followingOffset(current, spans: spans)
+            let offset = browsed ?? following
+            let hovered = hoveredLine(offset: offset, spans: spans)
+            // Takes the space it is given, however long the song: the lines run past it, out of sight.
+            Color.clear
+                .overlay(alignment: .top) {
+                    VStack(spacing: size * 0.3) {
+                        ForEach(lines.indices, id: \.self) { index in
+                            line(lines[index], translation: translations[lines[index].text],
+                                 distance: current.map { abs(index - $0) } ?? index + 1, isHovered: index == hovered)
+                                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { heights[index] = $0 }
                         }
                     }
+                    .fixedSize(horizontal: false, vertical: true)
+                    .offset(y: offset)
                 }
+                .clipped()
+                // Hiding the lines that run past the lyrics doesn't stop them taking clicks. Without this, a
+                // click on the buttons above or below could land on a hidden line and jump the song there.
+                .contentShape(.rect)
+            .mask {
+                LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black, location: 0.18),
+                                       .init(color: .black, location: 0.82), .init(color: .clear, location: 1)],
+                               startPoint: .top, endPoint: .bottom)
+            }
+            .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { viewport = $0 }
+            .overlay(alignment: .bottom) {
+                if let browsed {
+                    syncButton(pointsDown: browsed > following)
+                }
+            }
+            .animation(glide, value: current)
+            .animation(.easeOut(duration: 0.2), value: browsed == nil)
+            .onChange(of: pointer?.wheel) { old, new in
+                scroll(by: (new ?? 0) - (old ?? 0), spans: spans, following: following)
+            }
+            .onChange(of: lines) { browsed = nil }
+            .task(id: scrolls) {
+                guard scrolls > 0 else { return }
+                try? await Task.sleep(for: Self.returnDelay)
+                guard !Task.isCancelled else { return }
+                withAnimation(glide) { browsed = nil }
             }
         }
     }
+
+    private func line(_ line: LyricLine, translation: String?, distance: Int, isHovered: Bool) -> some View {
+        let view = CardLyricLine(text: line.text, translation: translation, distance: distance,
+                                 isHovered: isHovered, style: style, size: size)
+        return Group {
+            if let onSeek {
+                // A tap rather than a button: a button would also fire at the end of a drag, and keep the
+                // card from being moved by its lyrics.
+                view.contentShape(.rect)
+                    .onTapGesture { jump(to: line.start, with: onSeek) }
+                    .accessibilityAddTraits(.isButton)
+                    .accessibilityHint("Plays the song from this line")
+                    .accessibilityAction { jump(to: line.start, with: onSeek) }
+            } else {
+                view
+            }
+        }
+    }
+
+    private func syncButton(pointsDown: Bool) -> some View {
+        Button {
+            withAnimation(glide) { browsed = nil }
+        } label: {
+            Label("Sync", systemImage: pointsDown ? "arrow.down" : "arrow.up")
+                .font(.system(size: 11, weight: .semibold))
+                .foregroundStyle(.white)
+                .padding(.horizontal, 11)
+                .padding(.vertical, 5)
+                .background(.black.opacity(0.5), in: .capsule)
+                .overlay(Capsule().strokeBorder(.white.opacity(0.2), lineWidth: 0.5))
+                .contentShape(.capsule)
+        }
+        .buttonStyle(PressStyle())
+        .help("Back to the line being sung")
+        .padding(.bottom, 2)
+        .transition(.opacity.combined(with: .offset(y: 6)))
+    }
+
+    private func jump(to start: TimeInterval, with seek: (TimeInterval) -> Void) {
+        seek(start)
+        withAnimation(glide) { browsed = nil }
+    }
+
+    /// Where each line runs from top to bottom among the others, before they are slid into place: the
+    /// heights above it added up, with the gaps between, as the stack lays them out.
+    private func spans(lineCount: Int) -> [Range<CGFloat>] {
+        var top: CGFloat = 0
+        return (0..<lineCount).map { index in
+            let height = heights[index] ?? 0
+            defer { top += height + size * 0.3 }
+            return top..<(top + height)
+        }
+    }
+
+    /// Puts the middle of the line being sung, or the first one before it starts, in the middle.
+    private func followingOffset(_ current: Int?, spans: [Range<CGFloat>]) -> CGFloat {
+        let index = current ?? 0
+        guard spans.indices.contains(index) else { return 0 }
+        let span = spans[index]
+        return viewport.height / 2 - (span.lowerBound + span.upperBound) / 2
+    }
+
+    /// Scrolls by hand, no further than the first or last line reaching the middle.
+    private func scroll(by delta: CGFloat, spans: [Range<CGFloat>], following: CGFloat) {
+        guard delta != 0, let first = spans.first, let last = spans.last else { return }
+        let lowest = viewport.height / 2 - (last.lowerBound + last.upperBound) / 2
+        let highest = viewport.height / 2 - (first.lowerBound + first.upperBound) / 2
+        browsed = min(max((browsed ?? following) + delta, lowest), highest)
+        scrolls += 1
+    }
+
+    /// The line under the pointer, if any.
+    private func hoveredLine(offset: CGFloat, spans: [Range<CGFloat>]) -> Int? {
+        guard onSeek != nil, let point = pointer?.location, viewport.contains(point) else { return nil }
+        let y = point.y - viewport.minY - offset
+        return spans.firstIndex { $0.contains(y) }
+    }
 }
 
-/// One line of the lyrics, styled by how far it is from the line being sung.
+/// One line of the lyrics, faded by how far it is from the line being sung.
 private struct CardLyricLine: View {
     let text: String
     let translation: String?
     /// 0 for the line being sung, 1 for the lines next to it, and so on.
     let distance: Int
+    let isHovered: Bool
     let style: LyricStyle
     let size: CGFloat
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var isCurrent: Bool { distance == 0 }
 
     var body: some View {
-        VStack(spacing: size * 0.2) {
+        VStack(spacing: size * 0.15) {
             Text(text.isEmpty ? "♪" : text)
-                .modifier(LyricFont(style: style, size: isCurrent ? size : size * 0.8, weight: isCurrent ? .bold : .semibold))
+                .font(style.font(size: size, weight: .bold))
             if let translation {
                 Text(translation)
-                    .font(style.font(size: size * 0.64, weight: .medium))
-                    .opacity(0.8)
-                    .transition(.opacity)
+                    .font(style.font(size: size * 0.62, weight: .medium))
+                    .opacity(0.75)
             }
         }
         .multilineTextAlignment(.center)
         .fixedSize(horizontal: false, vertical: true)
         .frame(maxWidth: .infinity)
-        // The next line stays sharp enough to read ahead; lines further away step back.
-        .opacity(isCurrent ? 1 : distance == 1 ? 0.5 : 0.28)
-        .blur(radius: distance >= 2 ? 0.6 : 0)
-        .animation(reduceMotion ? nil : .spring(duration: 0.5, bounce: 0.1), value: distance)
-    }
-}
-
-/// A font whose size can be animated, so a line grows smoothly when its turn comes instead of jumping.
-private struct LyricFont: ViewModifier, Animatable {
-    let style: LyricStyle
-    var size: CGFloat
-    let weight: Font.Weight
-
-    nonisolated var animatableData: CGFloat {
-        get { size }
-        set { size = newValue }
-    }
-
-    func body(content: Content) -> some View {
-        content.font(style.font(size: size, weight: weight))
+        .padding(.vertical, size * 0.2)
+        .padding(.horizontal, 6)
+        .background(.foreground.opacity(isHovered ? 0.1 : 0), in: .rect(cornerRadius: 10))
+        // The next line stays clear enough to read ahead; lines further away step back.
+        .opacity(isCurrent ? 1 : isHovered ? 0.85 : distance == 1 ? 0.45 : 0.25)
+        .scaleEffect(isCurrent ? 1 : 0.94)
+        .animation(.easeOut(duration: 0.15), value: isHovered)
     }
 }
 
 /// How far into the song, ticking along by itself between readings from the player. Click or drag
-/// the bar to jump; it thickens while held, as in Apple Music.
+/// the bar to jump; it thickens under the pointer and while held, as in Apple Music.
 private struct ProgressRow: View {
     let playback: Playback
     let duration: TimeInterval
@@ -293,6 +390,12 @@ private struct ProgressRow: View {
     @State private var held: Double?
     @State private var isDragging = false
     @State private var letGo = 0
+    @Environment(CardPointer.self) private var pointer: CardPointer?
+    @State private var barFrame = CGRect.zero
+
+    private var isThick: Bool {
+        isDragging || (onSeek != nil && pointer?.location.map(barFrame.contains) == true)
+    }
 
     var body: some View {
         TimelineView(.periodic(from: .now, by: 0.5)) { context in
@@ -303,7 +406,7 @@ private struct ProgressRow: View {
                         .overlay(alignment: .leading) {
                             Capsule().frame(width: max(4, space.size.width * position / duration))
                         }
-                        .frame(height: isDragging ? 7 : 4)
+                        .frame(height: isThick ? 7 : 4)
                         .frame(maxHeight: .infinity)
                         // Taller than the bar, so it is easy to hit.
                         .contentShape(.rect)
@@ -320,9 +423,10 @@ private struct ProgressRow: View {
                                 },
                             isEnabled: onSeek != nil
                         )
-                        .animation(.spring(duration: 0.25), value: isDragging)
+                        .animation(.spring(duration: 0.25), value: isThick)
                 }
                 .frame(height: 12)
+                .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { barFrame = $0 }
                 HStack {
                     Text(Self.time(position))
                     Spacer()
@@ -374,9 +478,9 @@ struct NowPlayingView: View {
         case .notFound: return .message("No lyrics for this song")
         case .failed: return .message("Couldn't reach the lyrics database")
         case .synced(let lyrics):
-            let current = model.currentLineIndex
-            let translation = settings.showsTranslation ? current.flatMap { model.translation(of: lyrics.lines[$0].text) } : nil
-            return .lines(lyrics.lines, current: current, translation: translation)
+            var translations: [String: String] = [:]
+            if settings.showsTranslation, case .translated(let found) = model.translation { translations = found }
+            return .lines(lyrics.lines, current: model.currentLineIndex, translations: translations)
         }
     }
 
@@ -387,6 +491,7 @@ struct NowPlayingView: View {
                     track: track, playback: model.playback, artwork: model.artwork, style: settings.style,
                     options: settings.card, lyrics: lyrics, control: model.control
                 )
+                .environment(pointer)
                 .overlay {
                     if model.isMovingFloatingLine {
                         RoundedRectangle(cornerRadius: NowPlayingCard.corner)

@@ -242,7 +242,10 @@ private struct NowPlayingPage: View {
     private static let exampleLines = CardLyrics.Content.lines(
         ["City lights are humming low", "I left the window open for you", "Stay", "Anywhere at all"]
             .enumerated().map { LyricLine(start: Double($0.offset) * 4, text: $0.element) },
-        current: 1, translation: "Kubiarkan jendela terbuka untukmu"
+        current: 1,
+        translations: ["City lights are humming low": "Lampu kota berdengung pelan",
+                       "I left the window open for you": "Kubiarkan jendela terbuka untukmu",
+                       "Stay": "Tinggallah", "Anywhere at all": "Ke mana saja"]
     )
 
     /// The preview is smaller than the real card can be, so the page stays readable.
