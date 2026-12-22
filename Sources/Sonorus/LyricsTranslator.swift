@@ -28,26 +28,43 @@ struct AppleTranslator: LyricsTranslator {
         await LanguageAvailability().status(from: language, to: Self.target) == .installed
     }
 
+    /// Translates each line from its own language, because songs mix them: a K-pop song read as English
+    /// had its English translated and its Korean left as it was.
     func translate(_ lyrics: Lyrics) async -> LyricsTranslation {
-        guard let language = lyrics.language, let code = language.languageCode?.identifier,
-              !Self.understood.contains(code)
-        else { return .notNeeded }
+        guard let main = lyrics.language, !Self.isUnderstood(main) else { return .notNeeded }
 
-        switch await LanguageAvailability().status(from: language, to: Self.target) {
+        // The song's main language decides whether there is anything worth showing.
+        switch await LanguageAvailability().status(from: main, to: Self.target) {
         case .installed: break
-        case .supported: return .needsDownload(language)
+        case .supported: return .needsDownload(main)
         default: return .unavailable
         }
 
-        let lines = Set(lyrics.lines.map(\.text)).filter { !$0.isEmpty }
-        let session = TranslationSession(installedSource: language, target: Self.target)
-        guard let answers = try? await session.translations(from: lines.map { .init(sourceText: $0) }) else {
-            return .unavailable
+        let languages = lyrics.lineLanguages
+        var groups: [String: (language: Locale.Language, lines: [String])] = [:]
+        for text in Set(lyrics.lines.map(\.text)) where !text.isEmpty {
+            let language = languages[text] ?? main
+            guard !Self.isUnderstood(language) else { continue }
+            groups[language.minimalIdentifier, default: (language, [])].lines.append(text)
         }
-        let pairs = answers
-            .filter { $0.targetText.caseInsensitiveCompare($0.sourceText) != .orderedSame }
-            .map { ($0.sourceText, $0.targetText) }
-        return .translated(Dictionary(pairs) { first, _ in first })
+
+        var pairs: [String: String] = [:]
+        var didTranslate = false
+        for (language, lines) in groups.values {
+            // A few lines in a language that isn't downloaded stay as they are, rather than holding up the rest.
+            guard await LanguageAvailability().status(from: language, to: Self.target) == .installed else { continue }
+            let session = TranslationSession(installedSource: language, target: Self.target)
+            guard let answers = try? await session.translations(from: lines.map { .init(sourceText: $0) }) else { continue }
+            didTranslate = true
+            for answer in answers where answer.targetText.caseInsensitiveCompare(answer.sourceText) != .orderedSame {
+                pairs[answer.sourceText] = answer.targetText
+            }
+        }
+        return didTranslate ? .translated(pairs) : .unavailable
+    }
+
+    private static func isUnderstood(_ language: Locale.Language) -> Bool {
+        language.languageCode.map { understood.contains($0.identifier) } ?? false
     }
 }
 

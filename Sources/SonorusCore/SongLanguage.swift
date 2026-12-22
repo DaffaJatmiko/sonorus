@@ -2,12 +2,52 @@ import Foundation
 import NaturalLanguage
 
 extension Lyrics {
-    /// The language most of the song is in, such as "en" or "ko", or nil when it isn't clear.
+    /// The language most of the song's lines are in, such as "en" or "ko", or nil when it isn't clear.
     public var language: Locale.Language? {
+        let counts = Dictionary(grouping: lineLanguages.values, by: \.minimalIdentifier)
+        return counts.max { ($0.value.count, $1.key) < ($1.value.count, $0.key) }?.value.first
+    }
+
+    /// The language of each line, keyed by its text. Lines with no clear language are left out.
+    ///
+    /// Songs often mix languages: K-pop puts English between Korean lines, and inside them. Lines with
+    /// letters from a script other than Latin, such as Korean or Japanese, take the language of those
+    /// letters. Lines in Latin letters alone are too short to tell apart one by one ("Oh yeah" could be
+    /// Dutch), so they all take the language of the song's Latin lines read together.
+    public var lineLanguages: [String: Locale.Language] {
+        let texts = Set(lines.map(\.text)).filter { $0.unicodeScalars.contains(where: Self.isLetter) }
+        var result: [String: Locale.Language] = [:]
+        var latinOnly: [String] = []
+        for text in texts {
+            let other = String(String.UnicodeScalarView(text.unicodeScalars.filter { !Self.isLatin($0) }))
+            if other.unicodeScalars.contains(where: Self.isLetter) {
+                result[text] = Self.recognise(other)
+            } else {
+                latinOnly.append(text)
+            }
+        }
+        if let latin = Self.recognise(latinOnly.sorted().joined(separator: "\n")) {
+            for text in latinOnly { result[text] = latin }
+        }
+        return result
+    }
+
+    private static func recognise(_ text: String) -> Locale.Language? {
         let recognizer = NLLanguageRecognizer()
-        // Choruses repeat, and counting them every time would drown out the rest.
-        recognizer.processString(Set(lines.map(\.text)).sorted().joined(separator: "\n"))
+        recognizer.processString(text)
         guard let best = recognizer.languageHypotheses(withMaximum: 1).first, best.value > 0.5 else { return nil }
         return Locale.Language(identifier: best.key.rawValue)
+    }
+
+    private static func isLetter(_ scalar: Unicode.Scalar) -> Bool {
+        scalar.properties.isAlphabetic
+    }
+
+    /// Letters used by English, Indonesian, Spanish, Vietnamese and the like.
+    private static func isLatin(_ scalar: Unicode.Scalar) -> Bool {
+        switch scalar.value {
+        case 0x41...0x5A, 0x61...0x7A, 0xC0...0x24F, 0x1E00...0x1EFF: true
+        default: false
+        }
     }
 }
