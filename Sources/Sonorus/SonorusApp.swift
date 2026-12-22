@@ -63,12 +63,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     /// What right-clicking the Dock icon shows. macOS adds Quit on its own.
     func applicationDockMenu(_ sender: NSApplication) -> NSMenu? {
+        // The menu bar icon can be hidden when the menu bar is full, so the main switches are here too.
         let menu = NSMenu()
+        menu.addItem(withTitle: "Now-Playing Card", action: #selector(toggleCard), keyEquivalent: "").state =
+            settings.showsNowPlaying ? .on : .off
+        menu.addItem(withTitle: "Floating Lyrics", action: #selector(toggleFloatingLine), keyEquivalent: "").state =
+            settings.showsFloatingLine ? .on : .off
+        menu.addItem(.separator())
         menu.addItem(withTitle: model.isMovingFloatingLine ? "Done Moving" : "Move Lyrics", action: #selector(toggleMoving), keyEquivalent: "")
         menu.addItem(withTitle: "Settings…", action: #selector(showSettings), keyEquivalent: "")
         return menu
     }
 
+    @objc private func toggleCard() { settings.showsNowPlaying.toggle() }
+    @objc private func toggleFloatingLine() { settings.showsFloatingLine.toggle() }
     @objc private func toggleMoving() { model.isMovingFloatingLine.toggle() }
     @objc private func showSettings() { settingsWindow.show() }
 

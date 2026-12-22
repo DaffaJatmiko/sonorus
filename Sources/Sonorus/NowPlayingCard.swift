@@ -15,6 +15,9 @@ struct NowPlayingCard: View {
     var control: ((PlayerCommand) -> Void)?
 
     static let corner: CGFloat = 22
+    /// The close button sits this far in from the card's top-left corner.
+    static let closeInset: CGFloat = 8
+    static let closeSize: CGFloat = 20
 
     private var text: Color { style.textColor.color.opacity(style.textOpacity) }
     private var layout: CardLayout {
@@ -105,11 +108,45 @@ struct NowPlayingCard: View {
         } label: {
             Image(systemName: symbol)
                 .font(.system(size: size))
+                .contentTransition(.symbolEffect(.replace))
                 .frame(width: small ? 24 : 34, height: 28)
                 .contentShape(.rect)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(PressStyle())
         .accessibilityLabel(label)
+    }
+}
+
+/// Shrinks and dims what is pressed, so a click is felt even before the music app reacts.
+private struct PressStyle: ButtonStyle {
+    var scale: CGFloat = 0.84
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .scaleEffect(configuration.isPressed ? scale : 1)
+            .opacity(configuration.isPressed ? 0.6 : 1)
+            .animation(.spring(duration: 0.2), value: configuration.isPressed)
+    }
+}
+
+/// A small round button that closes the card, where macOS puts close buttons: top left.
+private struct CloseButton: View {
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: "xmark")
+                .font(.system(size: 9, weight: .bold))
+                .foregroundStyle(.white.opacity(0.9))
+                .frame(width: NowPlayingCard.closeSize, height: NowPlayingCard.closeSize)
+                // Dark whatever the style, so it stands out on light cards and on the cover alike.
+                .background(.black.opacity(0.5), in: .circle)
+                .overlay(Circle().strokeBorder(.white.opacity(0.22), lineWidth: 0.5))
+                .contentShape(.circle)
+        }
+        .buttonStyle(PressStyle())
+        .accessibilityLabel("Close the now-playing card")
+        .help("Close the card. Bring it back from the Dock icon or the menu bar.")
     }
 }
 
@@ -310,6 +347,12 @@ struct NowPlayingView: View {
                             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
                             .padding(7)
                             .transition(.opacity)
+                        if !model.isMovingFloatingLine {
+                            CloseButton { settings.showsNowPlaying = false }
+                                .padding(NowPlayingCard.closeInset)
+                                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                                .transition(.opacity.combined(with: .scale(scale: 0.6)))
+                        }
                     }
                 }
                 .contentShape(.rect(cornerRadius: NowPlayingCard.corner))

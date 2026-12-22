@@ -73,6 +73,8 @@ final class CardPanel: OverlayPanel {
         applyFrame()
         // Clicks go through while the card is hidden.
         ignoresMouseEvents = size.width < 1
+        // The pointer can't leave a card that disappears under it, so it wouldn't hear that it left.
+        if size.width < 1 { pointer.isInside = false }
     }
 
     private func applyFrame() {
@@ -110,10 +112,18 @@ final class CardPanel: OverlayPanel {
     // MARK: Resizing
 
     private func edges(at point: NSPoint) -> ResizeEdges {
+        // The close button sits inside the top-left corner, which otherwise resizes.
+        guard !closeButtonFrame.insetBy(dx: -3, dy: -3).contains(point) else { return [] }
         // Without lyrics the card is as tall as what it shows, so only its width changes.
         // Edges reach a little into the card, short of what it shows, which starts 14 points in.
-        ResizeEdges(at: point, in: frame.size, edge: Self.border + 12, corner: Self.border + 34,
-                    allowsHeight: settings.card.showsLyrics)
+        return ResizeEdges(at: point, in: frame.size, edge: Self.border + 12, corner: Self.border + 34,
+                           allowsHeight: settings.card.showsLyrics)
+    }
+
+    /// Where the close button is, in the window's own coordinates, which start at the bottom left.
+    private var closeButtonFrame: NSRect {
+        let inset = Self.border + NowPlayingCard.closeInset, side = NowPlayingCard.closeSize
+        return NSRect(x: inset, y: frame.height - inset - side, width: side, height: side)
     }
 
     override func mouseEntered(with event: NSEvent) {
