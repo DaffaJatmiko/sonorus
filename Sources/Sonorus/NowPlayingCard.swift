@@ -196,15 +196,15 @@ struct CardLyrics: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// Nil in previews.
     @Environment(CardPointer.self) private var pointer: CardPointer?
-    /// Where each line is among the others, before they are slid into place.
-    @State private var frames: [Int: CGRect] = [:]
+    /// How tall each line is. Only heights are measured, never positions: a position would include the
+    /// slide that centres the current line, and measuring it would move the lines again, without end.
+    @State private var heights: [Int: CGFloat] = [:]
     /// The visible part, in the card's coordinates.
     @State private var viewport = CGRect.zero
     /// How far the lyrics have been scrolled by hand, or nil while they follow the song.
     @State private var browsed: CGFloat?
     @State private var scrolls = 0
 
-    private static let space = "lyrics"
     private static let returnDelay = Duration.seconds(8)
     private var glide: Animation? { reduceMotion ? nil : .spring(duration: 0.7, bounce: 0.08) }
 
@@ -218,9 +218,10 @@ struct CardLyrics: View {
                 .opacity(0.6)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         case .lines(let lines, let current, let translations):
-            let following = followingOffset(current)
+            let spans = spans(lineCount: lines.count)
+            let following = followingOffset(current, spans: spans)
             let offset = browsed ?? following
-            let hovered = hoveredLine(offset: offset)
+            let hovered = hoveredLine(offset: offset, spans: spans)
             // Takes the space it is given, however long the song: the lines run past it, out of sight.
             Color.clear
                 .overlay(alignment: .top) {
@@ -228,10 +229,9 @@ struct CardLyrics: View {
                         ForEach(lines.indices, id: \.self) { index in
                             line(lines[index], translation: translations[lines[index].text],
                                  distance: current.map { abs(index - $0) } ?? index + 1, isHovered: index == hovered)
-                                .onGeometryChange(for: CGRect.self) { $0.frame(in: .named(Self.space)) } action: { frames[index] = $0 }
+                                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { heights[index] = $0 }
                         }
                     }
-                    .coordinateSpace(.named(Self.space))
                     .fixedSize(horizontal: false, vertical: true)
                     .offset(y: offset)
                 }
@@ -253,7 +253,7 @@ struct CardLyrics: View {
             .animation(glide, value: current)
             .animation(.easeOut(duration: 0.2), value: browsed == nil)
             .onChange(of: pointer?.wheel) { old, new in
-                scroll(by: (new ?? 0) - (old ?? 0), lineCount: lines.count, following: following)
+                scroll(by: (new ?? 0) - (old ?? 0), spans: spans, following: following)
             }
             .onChange(of: lines) { browsed = nil }
             .task(id: scrolls) {
@@ -307,25 +307,39 @@ struct CardLyrics: View {
         withAnimation(glide) { browsed = nil }
     }
 
+    /// Where each line runs from top to bottom among the others, before they are slid into place: the
+    /// heights above it added up, with the gaps between, as the stack lays them out.
+    private func spans(lineCount: Int) -> [Range<CGFloat>] {
+        var top: CGFloat = 0
+        return (0..<lineCount).map { index in
+            let height = heights[index] ?? 0
+            defer { top += height + size * 0.3 }
+            return top..<(top + height)
+        }
+    }
+
     /// Puts the middle of the line being sung, or the first one before it starts, in the middle.
-    private func followingOffset(_ current: Int?) -> CGFloat {
-        guard let frame = frames[current ?? 0] else { return 0 }
-        return viewport.height / 2 - frame.midY
+    private func followingOffset(_ current: Int?, spans: [Range<CGFloat>]) -> CGFloat {
+        let index = current ?? 0
+        guard spans.indices.contains(index) else { return 0 }
+        let span = spans[index]
+        return viewport.height / 2 - (span.lowerBound + span.upperBound) / 2
     }
 
     /// Scrolls by hand, no further than the first or last line reaching the middle.
-    private func scroll(by delta: CGFloat, lineCount: Int, following: CGFloat) {
-        guard delta != 0, let first = frames[0], let last = frames[lineCount - 1] else { return }
-        let lowest = viewport.height / 2 - last.midY, highest = viewport.height / 2 - first.midY
+    private func scroll(by delta: CGFloat, spans: [Range<CGFloat>], following: CGFloat) {
+        guard delta != 0, let first = spans.first, let last = spans.last else { return }
+        let lowest = viewport.height / 2 - (last.lowerBound + last.upperBound) / 2
+        let highest = viewport.height / 2 - (first.lowerBound + first.upperBound) / 2
         browsed = min(max((browsed ?? following) + delta, lowest), highest)
         scrolls += 1
     }
 
     /// The line under the pointer, if any.
-    private func hoveredLine(offset: CGFloat) -> Int? {
+    private func hoveredLine(offset: CGFloat, spans: [Range<CGFloat>]) -> Int? {
         guard onSeek != nil, let point = pointer?.location, viewport.contains(point) else { return nil }
         let y = point.y - viewport.minY - offset
-        return frames.first { $0.value.minY <= y && y <= $0.value.maxY }?.key
+        return spans.firstIndex { $0.contains(y) }
     }
 }
 
