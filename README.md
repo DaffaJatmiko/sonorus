@@ -22,10 +22,12 @@
   - in the menu bar
   - below the notch, joined to it like part of the screen
   - in a now-playing card
-- **A now-playing card** with the cover, song, artist, album, progress bar, play controls and scrolling lyrics. The line being sung stays in the middle, bigger and bold, as in Spotify and Apple Music.
+- **A now-playing card** with the cover, song, artist, album, progress bar, play controls and lyrics that glide along as the song plays. The line being sung stays in the middle, and the others fade the further they are from it, as in Spotify and Apple Music.
   - Move it by dragging. Resize it by dragging its edges or corners, like any window.
   - The layout fits the size: a small card shows only the lyrics.
   - **Click a lyric line** to play the song from there, or click the progress bar to jump.
+  - **Scroll the lyrics** with the trackpad or mouse wheel to read ahead or back. Click **Sync** to return to the line being sung, or wait a few seconds and they return by themselves.
+  - Lines, buttons and the progress bar light up under the pointer.
   - Close it with the ✕ that appears in its top-left corner when you point at it.
 - **Indonesian translation** under each line, done by the translator built into macOS. Lyrics never leave your Mac for this.
 - **Your own look.** Five ready-made styles, or choose the font, size, text colour, background colour, opacity and a shadow or glow.
@@ -103,6 +105,7 @@ A copy built on an Apple silicon Mac only runs on Apple silicon Macs. On an Inte
 | Move the card | Drag it |
 | Resize the card | Drag any edge or corner |
 | Jump in the song | Click a lyric line in the card, or click or drag its progress bar |
+| Read ahead or back | Scroll over the card's lyrics. Click **Sync** to return to the line being sung. |
 | Close the card | Point at it and click the ✕ in its top-left corner. Bring it back from the ♪ menu, the Dock menu or Settings. |
 | Change how it looks | **Settings → Lyrics** for styles, fonts and colours. **Settings → Now Playing** for the parts of the card. |
 | Translate to Indonesian | Turn on **Indonesian Translation** in the ♪ menu or **Settings → Translation** |
@@ -172,6 +175,7 @@ Quit Sonorus before running the demo.
 - [x] Settings window with styles, fonts, colours and opacity
 - [x] Now-playing card with scrolling lyrics, controls and window-like moving and resizing
 - [x] Jump through the song from the card's lyrics and progress bar
+- [x] Scroll the card's lyrics, with Sync to return, and hover effects
 - [ ] More lyrics sources for songs LRCLIB doesn't have
 - [ ] More translation languages
 - [ ] Install with Homebrew
