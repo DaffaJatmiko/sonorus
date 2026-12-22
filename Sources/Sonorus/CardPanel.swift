@@ -74,7 +74,10 @@ final class CardPanel: OverlayPanel {
         // Clicks go through while the card is hidden.
         ignoresMouseEvents = size.width < 1
         // The pointer can't leave a card that disappears under it, so it wouldn't hear that it left.
-        if size.width < 1 { pointer.isInside = false }
+        if size.width < 1 {
+            pointer.isInside = false
+            pointer.location = nil
+        }
     }
 
     private func applyFrame() {
@@ -128,15 +131,18 @@ final class CardPanel: OverlayPanel {
 
     override func mouseEntered(with event: NSEvent) {
         pointer.isInside = true
+        pointer.location = location(of: event)
     }
 
     override func mouseMoved(with event: NSEvent) {
+        pointer.location = location(of: event)
         guard resizing == nil, moving == nil else { return }
         Self.cursor(for: edges(at: event.locationInWindow)).set()
     }
 
     override func mouseExited(with event: NSEvent) {
         pointer.isInside = false
+        pointer.location = nil
         if resizing == nil { NSCursor.arrow.set() }
     }
 
@@ -166,8 +172,19 @@ final class CardPanel: OverlayPanel {
             Self.log.info("Resized to \(self.frame.width, privacy: .public) × \(self.frame.height, privacy: .public)")
             saveTopLeft()
             Self.cursor(for: edges(at: event.locationInWindow)).set()
+        case .scrollWheel:
+            // A mouse wheel moves in lines, a trackpad in points.
+            pointer.wheel += event.hasPreciseScrollingDeltas ? event.scrollingDeltaY : event.scrollingDeltaY * 12
         default:
             super.sendEvent(event)
+        }
+    }
+
+    /// Where the pointer is, in the coordinates SwiftUI calls global: points from the card's top left.
+    private func location(of event: NSEvent) -> CGPoint? {
+        contentView.map { view in
+            let point = view.convert(event.locationInWindow, from: nil)
+            return CGPoint(x: point.x, y: view.isFlipped ? point.y : view.bounds.height - point.y)
         }
     }
 
@@ -188,8 +205,13 @@ final class CardPanel: OverlayPanel {
     }
 }
 
-/// Whether the pointer is over the card, so it can show where to grab it.
+/// What the pointer is doing over the card, so the card can show where to grab it and what is under
+/// the pointer, and scroll its lyrics.
 @MainActor @Observable
 final class CardPointer {
     var isInside = false
+    /// Where the pointer is, from the card's top left, or nil when it isn't over the card.
+    var location: CGPoint?
+    /// How far the scroll wheel or trackpad has scrolled over the card, added up since it opened.
+    var wheel: CGFloat = 0
 }
