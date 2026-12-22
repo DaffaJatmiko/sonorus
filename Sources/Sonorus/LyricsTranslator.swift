@@ -31,21 +31,21 @@ struct AppleTranslator: LyricsTranslator {
     /// Translates each line from its own language, because songs mix them: a K-pop song read as English
     /// had its English translated and its Korean left as it was.
     func translate(_ lyrics: Lyrics) async -> LyricsTranslation {
-        guard let main = lyrics.language, !Self.isUnderstood(main) else { return .notNeeded }
-
-        // The song's main language decides whether there is anything worth showing.
+        guard let songLanguage = lyrics.language else { return .notNeeded }
+        let languages = lyrics.lineLanguages
+        var groups: [String: (language: Locale.Language, lines: [String])] = [:]
+        for text in Set(lyrics.lines.map(\.text)) where !text.isEmpty {
+            let language = languages[text] ?? songLanguage
+            guard !Self.isUnderstood(language) else { continue }
+            groups[language.minimalIdentifier, default: (language, [])].lines.append(text)
+        }
+        // Of the lines that need translating, the language most are in decides whether there is
+        // anything worth showing. A song that is partly Indonesian still has its other lines translated.
+        guard let main = groups.values.max(by: { $0.lines.count < $1.lines.count })?.language else { return .notNeeded }
         switch await LanguageAvailability().status(from: main, to: Self.target) {
         case .installed: break
         case .supported: return .needsDownload(main)
         default: return .unavailable
-        }
-
-        let languages = lyrics.lineLanguages
-        var groups: [String: (language: Locale.Language, lines: [String])] = [:]
-        for text in Set(lyrics.lines.map(\.text)) where !text.isEmpty {
-            let language = languages[text] ?? main
-            guard !Self.isUnderstood(language) else { continue }
-            groups[language.minimalIdentifier, default: (language, [])].lines.append(text)
         }
 
         var pairs: [String: String] = [:]
