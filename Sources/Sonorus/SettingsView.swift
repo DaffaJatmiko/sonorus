@@ -237,13 +237,12 @@ private struct NowPlayingPage: View {
     @Bindable var settings: AppSettings
     @Environment(SettingsNavigation.self) private var navigation
 
-    private static let example = Track(id: "example", title: "Television / So Far So Good", artist: "Rex Orange County",
-                                       album: "Pony", duration: 204)
+    // A made-up song, so the preview never pairs a real artist with lyrics they didn't write.
+    private static let example = Track(id: "example", title: "Night Bus", artist: "Sonorus", album: "Demo", duration: 204)
     private static let exampleLines = CardLyrics.Content.lines(
-        ["I've been thinking 'bout the way you laugh", "So far, so good, I'm doing fine",
-         "Don't you worry 'bout me", "I'll be waiting by the phone"]
+        ["City lights are humming low", "I left the window open for you", "Stay", "Anywhere at all"]
             .enumerated().map { LyricLine(start: Double($0.offset) * 4, text: $0.element) },
-        current: 1, translation: "Sejauh ini baik, aku baik-baik saja"
+        current: 1, translation: "Kubiarkan jendela terbuka untukmu"
     )
 
     /// The preview is smaller than the real card can be, so the page stays readable.
