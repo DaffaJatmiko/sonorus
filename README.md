@@ -5,42 +5,35 @@
 <h1 align="center">Sonorus</h1>
 
 <p align="center">
-  <b>Synced lyrics for Spotify and Apple Music on your Mac.</b><br>
-  Floating above your windows, in the menu bar, below the notch and in a now-playing card.<br>
-  No account, no login, nothing to sign up for.
+  <b>Lyrics that sing along with your music, right on your Mac.</b> 🎤<br>
+  Works with Spotify and Apple Music. No login, no account, no drama.
 </p>
 
 <p align="center">
   <img src="docs/images/hero.jpg" alt="Sonorus showing the same lyric line in the menu bar, below the notch, in the now-playing card and floating at the bottom of the screen">
 </p>
 
-## Features
+## What it does ✨
 
-- **Lyrics that follow the song.** Each line appears as it is sung, a moment early so you can sing along.
-- **Show them wherever you like.** Switch each place on or off:
-  - a line floating above all your windows, which you can drag anywhere
-  - in the menu bar
-  - below the notch, joined to it like part of the screen
-  - in a now-playing card
-- **A now-playing card** with the cover, song, artist, album, progress bar, play controls and lyrics that glide along as the song plays. The line being sung stays in the middle, and the others fade the further they are from it, as in Spotify and Apple Music.
-  - Move it by dragging. Resize it by dragging its edges or corners, like any window.
-  - The layout fits the size: a small card shows only the lyrics.
-  - **Click a lyric line** to play the song from there, or click the progress bar to jump.
-  - **Scroll the lyrics** with the trackpad or mouse wheel to read ahead or back. Click **Sync** to return to the line being sung, or wait a few seconds and they return by themselves.
-  - Lines, buttons and the progress bar light up under the pointer.
-  - Close it with the ✕ that appears in its top-left corner when you point at it.
-- **Indonesian translation** under each line, done by the translator built into macOS. Lyrics never leave your Mac for this.
-- **Your own look.** Five ready-made styles, or choose the font, size, text colour, background colour, opacity and a shadow or glow.
-- **Works with Spotify and Apple Music**, and follows whichever one is playing.
-- **Private.** No login, no analytics. See [Privacy](#privacy).
+- 🎶 **Lyrics show up as the song plays,** line by line, a tiny bit early so you never miss your part.
+- 📍 **Put them wherever you want:** floating over your windows, in the menu bar, under the notch, or in a now-playing card. Turn each one on or off.
+- 💿 **The now-playing card** shows the cover, song name, play buttons and lyrics that glide along.
+  - Click a line to jump to that part of the song.
+  - Scroll to read ahead. Hit **Sync** to go back to where the song is.
+  - Drag it to move it, drag an edge to resize it, and click the ✕ to close it.
+- 🇮🇩 **Indonesian translation** under every line. It runs on your Mac, so your lyrics stay with you.
+- 🎨 **Make it yours:** 5 ready-made styles, or pick your own font, size, colours and see-through level.
+- 🔒 **Private for real:** no login, no tracking, no ads.
 
-### The now-playing card at three sizes
+### The card in 3 sizes
+
+Make it big, make it small. It rearranges itself to fit. A tiny card shows just the lyrics.
 
 <p align="center"><img src="docs/images/card-layouts.jpg" alt="The card large with everything, shorter with the buttons beside the song name, and small with lyrics only"></p>
 
-### Ready-made styles
+### Pick a vibe
 
-Glass, Midnight, Paper, Clear and Neon. Each one is a starting point you can change further.
+Glass, Midnight, Paper, Clear or Neon. Then tweak it however you like.
 
 <p align="center"><img src="docs/images/styles.jpg" alt="The five styles: Glass, Midnight, Paper, Clear and Neon"></p>
 
@@ -50,99 +43,105 @@ Glass, Midnight, Paper, Clear and Neon. Each one is a starting point you can cha
 | --- | --- |
 | <img src="docs/images/settings-lyrics.png" alt="The Lyrics settings page: style, font, size, colours and opacity"> | <img src="docs/images/settings-now-playing.png" alt="The Now Playing settings page: a preview of the card and a switch for each part of it"> |
 
-The pictures use a made-up demo song. They are drawn from Sonorus's own views.
+*(The song in the pictures is made up, just for show.)*
 
-## Requirements
+## What you need
 
-- macOS 26 Tahoe or later
-- The Spotify desktop app, or the Music app
-- An internet connection to find lyrics. Songs you have played before work offline.
+- A Mac with **macOS 26 Tahoe** or newer
+- **Spotify** (the desktop app) or **Apple Music**
+- Internet to find lyrics. Songs you've played before work offline.
 
-## Install
+## Install it (about 1 minute) ⚡
 
-Sonorus isn't on the App Store or in Homebrew yet, so you build it on your Mac. It takes about a minute and does not need Xcode.
+Sonorus isn't on the App Store yet, so your Mac builds it for you. You don't need Xcode.
 
-1. Install Apple's command line tools, if you don't have them:
+**1.** Open **Terminal** (press ⌘ Space and type "Terminal").
 
-   ```sh
-   xcode-select --install
-   ```
+**2.** Paste this and press Return. It installs Apple's free tools. If it says they're already installed, all good, skip to step 3.
 
-2. Download Sonorus and install it in Applications:
+```sh
+xcode-select --install
+```
 
-   ```sh
-   git clone https://github.com/DaffaJatmiko/sonorus.git
-   cd sonorus
-   Scripts/install.sh
-   ```
+**3.** Paste this and press Return:
 
-   Sonorus opens by itself when it's done. Later you can open it from Spotlight, Launchpad or Applications.
+```sh
+git clone https://github.com/DaffaJatmiko/sonorus.git
+cd sonorus
+Scripts/install.sh
+```
 
-To update, run `git pull` and then `Scripts/install.sh` again in the same folder. Your settings are kept.
+That's it. Sonorus opens by itself when it's done 🎉 Next time, open it from Spotlight or your Applications folder.
 
-### If someone sent you a copy of the app
+**Want the newest version later?** Go back to the same folder in Terminal (`cd sonorus`), then run `git pull` and `Scripts/install.sh`. Your settings stay.
 
-The app isn't signed by Apple, so macOS blocks it the first time:
+<details>
+<summary><b>A friend sent you the app instead?</b></summary>
 
-1. Move `Sonorus.app` to Applications and open it. macOS says it can't check the app.
-2. Open **System Settings → Privacy & Security**, scroll down and click **Open Anyway** next to Sonorus.
+macOS blocks it the first time, because the app isn't signed by Apple. Here's how to open it:
 
-A copy built on an Apple silicon Mac only runs on Apple silicon Macs. On an Intel Mac, build it yourself with the steps above.
+1. Drag `Sonorus.app` into Applications and open it. macOS will say it can't check it.
+2. Go to **System Settings → Privacy & Security**, scroll down, and click **Open Anyway**.
 
-## Getting started
+Heads up: a copy made on an Apple silicon Mac (M1 or newer) won't run on an older Intel Mac. On an Intel Mac, use the install steps above instead.
+</details>
+
+## First time using it
 
 1. **Play a song** in Spotify or Music.
-2. **Click Allow** when macOS asks whether Sonorus may control Spotify (or Music). Sonorus only uses this to read the song and its position, and to send play, pause, next, previous and jumps when you use the card's controls.
-3. The lyrics appear. Sonorus lives in the **menu bar** (the ♪ icon) and the **Dock**.
+2. macOS asks if Sonorus can control Spotify (or Music). **Click Allow.** Sonorus needs this to see what's playing and to make the play buttons work.
+3. Lyrics pop up. That's literally it ✅
 
-### Everyday use
+You'll find Sonorus in the **menu bar** (the ♪ icon) and in the **Dock**.
 
-| To… | Do this |
+## How to use it
+
+| I want to… | Do this |
 | --- | --- |
-| Open settings | Click the Dock icon, or choose **Settings…** from the ♪ menu |
-| Turn a place on or off | Use the switches in the ♪ menu or **Settings → Lyrics**. Right-clicking the Dock icon has switches for the card and the floating line. |
-| Move the floating lyrics | Choose **Move Lyrics**, drag the line, then choose **Done Moving**. It snaps to the middle of the screen. |
+| Open settings | Click the Sonorus icon in the Dock |
+| Turn lyrics on or off somewhere | Use the ♪ menu, or **Settings → Lyrics** |
 | Move the card | Drag it |
-| Resize the card | Drag any edge or corner |
-| Jump in the song | Click a lyric line in the card, or click or drag its progress bar |
-| Read ahead or back | Scroll over the card's lyrics. Click **Sync** to return to the line being sung. |
-| Close the card | Point at it and click the ✕ in its top-left corner. Bring it back from the ♪ menu, the Dock menu or Settings. |
-| Change how it looks | **Settings → Lyrics** for styles, fonts and colours. **Settings → Now Playing** for the parts of the card. |
-| Translate to Indonesian | Turn on **Indonesian Translation** in the ♪ menu or **Settings → Translation** |
-| Start Sonorus with your Mac | **Settings → General → Open at login** |
+| Resize the card | Drag an edge or corner |
+| Jump in the song | Click a lyric line, or click the progress bar |
+| Read ahead | Scroll over the lyrics, then hit **Sync** to go back |
+| Close the card | Point at it and click the ✕ at the top left |
+| Bring the card back | ♪ menu or Dock menu → **Now-Playing Card** |
+| Move the floating lyrics | ♪ menu → **Move Lyrics**, drag, then **Done Moving** |
+| Change the look | **Settings → Lyrics** and **Settings → Now Playing** |
+| Turn on translation | ♪ menu → **Indonesian Translation** |
+| Open it when your Mac starts | **Settings → General → Open at login** |
 
-**Menu bar too full?** When there's no room, macOS hides the ♪ icon. Everything in that menu is also in the settings window, which opens when you click the Dock icon.
+**Can't see the ♪ icon?** Your menu bar is probably full, so macOS hides it. No stress: everything is also in Settings. Just click the Dock icon.
 
-**Translation:** each song language has to be downloaded once. When a song needs a language you don't have yet, Sonorus offers to download it. The download takes a few minutes, and the song is translated when it finishes. Indonesian songs are not translated.
+**About translation:** the first time a song is in a new language, Sonorus asks to download that language. It takes a few minutes, once. Songs already in Indonesian don't get translated.
 
-## Troubleshooting
+## Something's off? 🛠️
 
-| Problem | What to do |
+| Problem | Fix |
 | --- | --- |
-| "Spotify isn't answering" | Quit Spotify and open it again. |
-| No lyrics show up | Check that the switch for that place is on. If the card says *No lyrics for this song*, LRCLIB doesn't have timed lyrics for it yet. |
-| Sonorus isn't allowed to read Spotify or Music | Open **System Settings → Privacy & Security → Automation**, find Sonorus and turn on Spotify and Music. |
-| Lyrics are early or late | The timing comes from LRCLIB and can be off for some recordings, especially live or remastered versions. |
-| The card disappeared | It hides while nothing is playing. If you closed it, turn on **Now-Playing Card** in the ♪ menu, the Dock menu or Settings. |
+| It says "Spotify isn't answering" | Quit Spotify and open it again |
+| No lyrics show up | Check the switch is on in the ♪ menu. If it says *No lyrics for this song*, the lyrics database doesn't have that song yet. |
+| Sonorus can't read Spotify or Music | **System Settings → Privacy & Security → Automation**, find Sonorus, turn on Spotify and Music |
+| Lyrics are a bit early or late | Some versions (live, remastered) have different timing. That comes from the lyrics database, not your Mac. |
+| The card disappeared | It hides when nothing's playing. If you closed it, bring it back from the ♪ menu. |
 
-## How it works
+## How does it work without a login? 🤔
 
-1. Sonorus asks Spotify or Music, through AppleScript on your Mac, which song is playing and how far in it is.
-2. It looks up timed lyrics on [LRCLIB](https://lrclib.net), a free and open lyrics database. Every line has a start time, such as `[00:42.10]`.
-3. It shows the line whose time has come, and checks the position every couple of seconds so it keeps up when you skip.
+Sonorus asks Spotify or Music which song is playing and how far in you are. Then it grabs the timed lyrics from [LRCLIB](https://lrclib.net), a free, open lyrics database. Each line has a start time, so Sonorus shows it right when it's sung.
 
-Other lyrics apps ask you to log in to Spotify because they take lyrics from Spotify itself. Sonorus uses LRCLIB instead, so it never needs your account. The trade-off is that a few newer or less known songs may not have lyrics yet.
+Other lyrics apps make you log in because they take lyrics from Spotify itself. Sonorus doesn't, so it never needs your account. The catch: a few very new or less-known songs might not have lyrics yet.
 
-## Privacy
+## Privacy 🔒
 
-- **No login and no account.** Sonorus never asks for your Spotify or Apple ID details.
-- **What leaves your Mac:** the song's title, artist, album and length are sent to LRCLIB to find its lyrics. Spotify covers are loaded from the link Spotify provides.
-- **What stays on your Mac:** lyrics are saved in `~/Library/Application Support/Sonorus/Lyrics`, so songs load instantly the next time. Translation runs on your Mac.
-- No analytics, no tracking, no ads.
+- **No login, no account.** Sonorus never asks for your Spotify or Apple ID.
+- **What gets sent:** only the song's title, artist, album and length, to LRCLIB, so it can find the lyrics. Spotify covers load from Spotify's own link.
+- **What stays on your Mac:** saved lyrics (so songs load instantly next time) and translations.
+- No tracking, no analytics, no ads. Ever.
 
-## For developers
+<details>
+<summary><b>For developers 👩‍💻</b></summary>
 
-Sonorus is a Swift package. It is built with Apple's command line tools only, without Xcode.
+Sonorus is a Swift package, built with Apple's command line tools only (no Xcode).
 
 ```sh
 Scripts/build-app.sh                        # build build/Sonorus.app
@@ -167,20 +166,20 @@ Quit Sonorus before running the demo.
 | Translation | `Sources/Sonorus/LyricsTranslator.swift` |
 | Finding and saving lyrics | `Sources/SonorusCore` |
 
-### Roadmap
+</details>
 
-- [x] Floating lyrics, menu bar lyrics and notch lyrics
+## Coming soon 👀
+
+- [x] Floating, menu bar and notch lyrics
 - [x] Spotify and Apple Music
-- [x] Indonesian translation, on your Mac
-- [x] Settings window with styles, fonts, colours and opacity
-- [x] Now-playing card with scrolling lyrics, controls and window-like moving and resizing
-- [x] Jump through the song from the card's lyrics and progress bar
-- [x] Scroll the card's lyrics, with Sync to return, and hover effects
-- [ ] More lyrics sources for songs LRCLIB doesn't have
+- [x] Indonesian translation
+- [x] Styles, fonts, colours and see-through level
+- [x] Now-playing card you can move, resize, scroll and click
+- [ ] More lyrics sources, for songs LRCLIB doesn't have
 - [ ] More translation languages
 - [ ] Install with Homebrew
 
-## Credits
+## Credits 🙏
 
 - Lyrics from [LRCLIB](https://lrclib.net).
 - Dragging the floating line, and the way Spotify and Music are read, are adapted from [Lyric Fever](https://github.com/aviwad/LyricFever) (MIT). See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
