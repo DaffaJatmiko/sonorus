@@ -62,6 +62,22 @@ Glass, Midnight, Paper, Clear or Neon. Then tweak it however you like.
 Heads up: the download runs on Apple silicon Macs (M1 or newer). On an older Intel Mac, build it yourself instead 👇
 
 <details>
+<summary><b>Or install with Homebrew 🍺</b></summary>
+
+If you use [Homebrew](https://brew.sh), paste this in Terminal:
+
+```sh
+brew tap daffajatmiko/sonorus
+brew trust --cask daffajatmiko/sonorus/sonorus
+brew install --cask daffajatmiko/sonorus/sonorus
+```
+
+The `brew trust` line tells Homebrew it's okay to install from this repo. You still click **Open Anyway** the first time you open it (see step 3 above).
+
+Get new versions later with `brew upgrade --cask sonorus`.
+</details>
+
+<details>
 <summary><b>Or build it yourself (about 1 minute)</b></summary>
 
 Your Mac builds Sonorus from the code. You don't need Xcode.
@@ -178,7 +194,7 @@ Quit Sonorus before running the demo.
 - [x] Now-playing card you can move, resize, scroll and click
 - [ ] More lyrics sources, for songs LRCLIB doesn't have
 - [ ] More translation languages
-- [ ] Install with Homebrew
+- [x] Install with Homebrew
 
 ## Credits 🙏
 
