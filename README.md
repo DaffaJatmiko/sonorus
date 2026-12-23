@@ -51,9 +51,20 @@ Glass, Midnight, Paper, Clear or Neon. Then tweak it however you like.
 - **Spotify** (the desktop app) or **Apple Music**
 - Internet to find lyrics. Songs you've played before work offline.
 
-## Install it (about 1 minute) ⚡
+## Install it ⚡
 
-Sonorus isn't on the App Store yet, so your Mac builds it for you. You don't need Xcode.
+### Easiest: download the app
+
+1. **[Download Sonorus.zip](https://github.com/DaffaJatmiko/sonorus/releases/latest/download/Sonorus.zip)** from the [latest release](https://github.com/DaffaJatmiko/sonorus/releases/latest).
+2. Double-click the zip, then drag **Sonorus** into your **Applications** folder.
+3. Open it. The first time, macOS says it can't check the app, because Sonorus isn't signed by Apple. Go to **System Settings → Privacy & Security**, scroll down, and click **Open Anyway**. You only do this once.
+
+Heads up: the download runs on Apple silicon Macs (M1 or newer). On an older Intel Mac, build it yourself instead 👇
+
+<details>
+<summary><b>Or build it yourself (about 1 minute)</b></summary>
+
+Your Mac builds Sonorus from the code. You don't need Xcode.
 
 **1.** Open **Terminal** (press ⌘ Space and type "Terminal").
 
@@ -71,19 +82,9 @@ cd sonorus
 Scripts/install.sh
 ```
 
-That's it. Sonorus opens by itself when it's done 🎉 Next time, open it from Spotlight or your Applications folder.
+That's it. Sonorus opens by itself when it's done 🎉
 
 **Want the newest version later?** Go back to the same folder in Terminal (`cd sonorus`), then run `git pull` and `Scripts/install.sh`. Your settings stay.
-
-<details>
-<summary><b>A friend sent you the app instead?</b></summary>
-
-macOS blocks it the first time, because the app isn't signed by Apple. Here's how to open it:
-
-1. Drag `Sonorus.app` into Applications and open it. macOS will say it can't check it.
-2. Go to **System Settings → Privacy & Security**, scroll down, and click **Open Anyway**.
-
-Heads up: a copy made on an Apple silicon Mac (M1 or newer) won't run on an older Intel Mac. On an Intel Mac, use the install steps above instead.
 </details>
 
 ## First time using it
