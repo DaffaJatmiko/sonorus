@@ -59,10 +59,7 @@ Glass, Midnight, Paper, Clear or Neon. Then tweak it however you like.
 2. Double-click the zip, then drag **Sonorus** into your **Applications** folder.
 3. Open it. The first time, macOS says it can't check the app, because Sonorus isn't signed by Apple. Go to **System Settings → Privacy & Security**, scroll down, and click **Open Anyway**. You only do this once.
 
-Heads up: the download runs on Apple silicon Macs (M1 or newer). On an older Intel Mac, build it yourself instead 👇
-
-<details>
-<summary><b>Or install with Homebrew 🍺</b></summary>
+### Or install with Homebrew 🍺
 
 If you use [Homebrew](https://brew.sh), paste this in Terminal:
 
@@ -75,7 +72,8 @@ brew install --cask daffajatmiko/sonorus/sonorus
 The `brew trust` line tells Homebrew it's okay to install from this repo. You still click **Open Anyway** the first time you open it (see step 3 above).
 
 Get new versions later with `brew upgrade --cask sonorus`.
-</details>
+
+Heads up: the download and Homebrew both need an Apple silicon Mac (M1 or newer). On an older Intel Mac, build it yourself instead 👇
 
 <details>
 <summary><b>Or build it yourself (about 1 minute)</b></summary>
